@@ -1,0 +1,56 @@
+# Atualizações de dependências (ADR 0016 §4). Cada PR do Dependabot passa pelo CI inteiro; o dono
+# decide o merge. Mudança de versão maior de biblioteca continua pedindo ADR (CLAUDE.md, regra 2).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      go-minor:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/, /deploy/backup]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    commit-message:
+      prefix: "chore(docker)"
+    # PostgreSQL de versão maior (17 → 18) não abre a pasta de dados antiga: exige dump/restore
+    # planejado (docs/OPERATIONS.md), nunca um PR automático
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directories: [/, /deploy]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    commit-message:
+      prefix: "chore(docker)"
+    # PostgreSQL de versão maior (17 → 18) não abre a pasta de dados antiga: exige dump/restore
+    # planejado (docs/OPERATIONS.md), nunca um PR automático
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

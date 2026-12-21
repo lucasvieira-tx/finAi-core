@@ -19,6 +19,11 @@ services:
       interval: 10s
       timeout: 3s
       retries: 10
+    # endurecimento (ADR 0016 §4): sem capacidades além das que o entrypoint do postgres usa
+    # para ajustar o dono da pasta de dados e trocar para o usuário postgres
+    security_opt: &no_new_privs ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     logging: &logging
       driver: json-file
       options:
@@ -39,6 +44,11 @@ services:
       - "127.0.0.1:8080:8080" # /healthz só para a própria VPS; long polling não precisa de porta aberta
     volumes:
       - ./backups:/backups:ro # só para ler o status do backup (ADR 0016)
+    # o app não grava em disco: sistema de arquivos só leitura, sem capacidades
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: *no_new_privs
+    cap_drop: [ALL]
     mem_limit: 256m
     logging: *logging
 
@@ -59,6 +69,13 @@ services:
         condition: service_healthy
     volumes:
       - ./backups:/backups # os dumps ficam em ~/finai/backups na VPS
+    # roda como root do container só para gravar em ./backups; DAC_OVERRIDE cobre a pasta criada
+    # pelo usuário da VPS (dono diferente de root)
+    read_only: true
+    tmpfs: [/tmp, /root]
+    security_opt: *no_new_privs
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
     mem_limit: 256m
     logging: *logging
 

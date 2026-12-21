@@ -37,6 +37,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 | Por que tal tecnologia foi escolhida (e se já foi aprovada) | `docs/decisions/` |
 | Como trabalhar (branches, commits, versões, docs) | `docs/WORKFLOW.md` |
 | O que cada mudança fez e por quê | `docs/changes/` + `CHANGELOG.md` |
+| Modelo de ameaça, o que foi revisado, como trocar segredos | `docs/SECURITY.md` |
 
 ## Regras obrigatórias
 
@@ -58,7 +59,8 @@ Não há dashboard web. Roda em Docker numa VPS.
 - A IA **sugere**, o usuário **confirma**: nada da IA é gravado como confirmado sem aceite.
 - Saídas da IA passam por **schema estruturado + validação** em código.
 - A IA nunca gera SQL. Perguntas em linguagem natural viram filtros estruturados.
-- Só o `TELEGRAM_ALLOWED_USER_ID` é atendido. Os demais são ignorados silenciosamente.
+- Só o `TELEGRAM_ALLOWED_USER_ID` é atendido, e só no chat privado (grupos são ignorados). Os
+  demais são ignorados silenciosamente.
 - Não logar dados financeiros completos nem segredos.
 
 ## Stack (ADRs aceitas)

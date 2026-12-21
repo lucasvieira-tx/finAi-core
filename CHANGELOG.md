@@ -19,6 +19,18 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Limites por minuto: `RATE_LIMIT_MESSAGES` (30; avisa uma vez e ignora o resto) e
   `RATE_LIMIT_AI` (20; `ai.ErrRateLimited`, tratado como IA indisponível)
   ([0035](docs/changes/0035-fase-8-limites.md))
+- `docs/SECURITY.md` (revisão de segurança e troca de segredos), `govulncheck` no CI e Dependabot
+  semanal ([0036](docs/changes/0036-fase-8-seguranca.md))
+
+### Alterado
+- Compose de produção endurecido: app `read_only` e sem capacidades, `no-new-privileges` em
+  todos, banco e backup só com as capacidades necessárias
+  ([0036](docs/changes/0036-fase-8-seguranca.md))
+
+### Corrigido
+- O bot ignora o dono quando ele escreve num grupo em que o bot está (as respostas iriam para o
+  grupo); aviso de botão cortado em 200 caracteres; dumps na VPS com permissão `600`
+  ([0036](docs/changes/0036-fase-8-seguranca.md))
 
 ## [0.8.0] - 2026-12-21 — Fase 7: orçamentos e recorrências
 Migrations novas: `00007` (`job_runs`), `00008` (`budgets`, `budget_alerts`) e `00009`

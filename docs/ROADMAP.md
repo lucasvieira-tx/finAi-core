@@ -304,6 +304,7 @@ pessoa (ou IA) consegue operar, atualizar e restaurar seguindo um guia só.
 - ✅ `feat/f8-backup` ([0033](changes/0033-fase-8-backup.md))
 - ✅ `feat/f8-observabilidade` ([0034](changes/0034-fase-8-observabilidade.md))
 - ✅ `feat/f8-limites` ([0035](changes/0035-fase-8-limites.md))
+- ✅ `chore/f8-seguranca` ([0036](changes/0036-fase-8-seguranca.md))
 
 | Branch | Entrega |
 |---|---|

@@ -76,9 +76,22 @@ func (c botClient) Edit(ctx context.Context, chatID int64, messageID int, r Repl
 func (c botClient) AnswerCallback(ctx context.Context, callbackID, text string) error {
 	_, err := c.b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
 		CallbackQueryID: callbackID,
-		Text:            text,
+		Text:            toastText(text),
 	})
 	return err
+}
+
+// MaxToastLen é o limite do Telegram para o texto de answerCallbackQuery.
+const MaxToastLen = 200
+
+// toastText corta o aviso do botão em MaxToastLen caracteres: acima disso o Telegram recusa a
+// resposta inteira (ex.: "Vou lembrar disso para" + uma descrição de 200 caracteres).
+func toastText(s string) string {
+	r := []rune(s)
+	if len(r) <= MaxToastLen {
+		return s
+	}
+	return string(r[:MaxToastLen-1]) + "…"
 }
 
 // keyboard devolve nil sem botões: assim um Edit sem botões remove o teclado anterior.
