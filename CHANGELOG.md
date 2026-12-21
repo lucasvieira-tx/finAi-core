@@ -6,7 +6,7 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 ### Adicionado
-- ADRs 0006 (Telegram por long polling) e 0007 (deploy via GHCR), propostas
+- ADRs 0006 (Telegram por long polling) e 0007 (deploy via GHCR), aceitas
   ([0005](docs/changes/0005-fase-2-plano.md))
 - Plano detalhado da Fase 2 no roadmap
 

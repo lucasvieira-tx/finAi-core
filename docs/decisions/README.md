@@ -12,5 +12,5 @@ Decisões estruturais **só passam a Aceita com aprovação do dono do projeto.*
 | 0003 | Remover Gin e Airflow/Temporal; usar net/http e scheduler interno | Aceita |
 | 0004 | Bibliotecas: Telegram, OpenAI, migrations, queries | Aceita |
 | 0005 | Go 1.24+ e monólito modular | Aceita |
-| 0006 | Telegram por long polling (webhook opcional depois) | Proposta |
-| 0007 | Deploy: imagem no GHCR + compose de produção na VPS | Proposta |
+| 0006 | Telegram por long polling (webhook opcional depois) | Aceita |
+| 0007 | Deploy: imagem no GHCR + compose de produção na VPS | Aceita |

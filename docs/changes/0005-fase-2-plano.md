@@ -7,7 +7,7 @@
 - **ADRs relacionadas:** 0006, 0007
 
 ## O que mudou
-- ADR 0006 (long polling) e ADR 0007 (deploy via GHCR), as duas como *Proposta*
+- ADR 0006 (long polling) e ADR 0007 (deploy via GHCR), aprovadas pelo dono em 2026-12-21
 - Plano detalhado da Fase 2 no `docs/ROADMAP.md`
 - `docs/WORKFLOW.md`: as tags passam a ser criadas pelo dono, e entrou um aviso sobre PRs
   empilhados (o problema da Fase 1)

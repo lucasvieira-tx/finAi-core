@@ -1,8 +1,8 @@
 # 0006 — Receber updates do Telegram por long polling
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 O Telegram entrega mensagens ao bot de duas formas:

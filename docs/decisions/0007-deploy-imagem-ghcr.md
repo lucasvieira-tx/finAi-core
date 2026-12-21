@@ -1,8 +1,8 @@
 # 0007 — Deploy: imagem publicada no GHCR e compose de produção na VPS
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 O app precisa rodar na VPS com Docker Compose (RNF-06). A imagem precisa ser construída em

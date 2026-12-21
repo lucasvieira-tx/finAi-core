@@ -7,7 +7,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 |---|---|---|
 | 0 — Documentação e decisões | ✅ | v0.1.0 |
 | 1 — Fundação | ✅ | v0.2.0 |
-| 2 — Bot Telegram + deploy | ⏸️ (plano e ADRs 0006/0007 aguardando aprovação) | v0.3.0 |
+| 2 — Bot Telegram + deploy | 🟨 | v0.3.0 |
 | 3 — IA no texto | ⬜ | v0.4.0 |
 | 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
@@ -32,7 +32,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 
 ## Fase 2 — Bot Telegram + deploy
 **Objetivo:** primeiro uso real, ainda sem IA.
-- **Aprovação necessária:** ADR 0006 (long polling) e ADR 0007 (deploy via GHCR)
+- ✅ Plano e ADRs 0006/0007 aprovados em 2026-12-21
 
 | Branch | Entrega |
 |---|---|
