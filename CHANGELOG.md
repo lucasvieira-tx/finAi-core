@@ -40,6 +40,10 @@ seguro.
   grupo); aviso de botão cortado em 200 caracteres; dumps na VPS com permissão `600`
   ([0036](docs/changes/0036-fase-8-seguranca.md))
 
+### Segurança
+- `golang.org/x/image` v0.49.0 (GO-2026-4962 e GO-2026-4815, achadas pelo `govulncheck`)
+  ([0036](docs/changes/0036-fase-8-seguranca.md))
+
 ## [0.8.0] - 2026-12-21 — Fase 7: orçamentos e recorrências
 Migrations novas: `00007` (`job_runs`), `00008` (`budgets`, `budget_alerts`) e `00009`
 (`recurrences`, `transactions.recurrence_id`). Rollback para 0.7.0 é seguro: o que é novo fica
