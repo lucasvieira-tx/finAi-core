@@ -49,7 +49,7 @@ var querySchema = map[string]any{
 
 // question valida cada campo da consulta da IA (ADR 0013 §4). Nada aqui é erro para o
 // usuário: o que não vale é ignorado e vira um aviso.
-func (f *FreeText) question(ctx context.Context, q queryExtraction) (Question, error) {
+func (f *FreeText) question(ctx context.Context, q queryExtraction) Question {
 	out := Question{Metric: q.Metric}
 	switch q.Metric {
 	case MetricTotal, MetricCount, MetricByCategory, MetricList:
@@ -90,7 +90,7 @@ func (f *FreeText) question(ctx context.Context, q queryExtraction) (Question, e
 	}
 	fl.Text = string(text)
 	out.Filter = fl
-	return out, nil
+	return out
 }
 
 // questionPeriod valida as datas da IA: inválidas viram o mês atual; invertidas são trocadas;

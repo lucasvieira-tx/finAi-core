@@ -126,10 +126,7 @@ func (f *FreeText) interpret(ctx context.Context, text string, source Source) (O
 	}
 	switch ex.Intent {
 	case "question":
-		q, err := f.question(ctx, ex.Query)
-		if err != nil {
-			return Outcome{}, err
-		}
+		q := f.question(ctx, ex.Query)
 		return Outcome{Question: &q}, nil
 	case "other":
 		return Outcome{}, ErrNotATransaction
