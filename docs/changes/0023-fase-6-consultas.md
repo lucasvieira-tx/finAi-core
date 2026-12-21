@@ -1,7 +1,7 @@
 # 0023 — /gastos, /receitas e /extrato com período e filtros
 
 - **Fase:** 6
-- **Versão:** 0.7.0 (em andamento)
+- **Versão:** 0.7.0
 - **Branch:** `feat/f6-consultas`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0013

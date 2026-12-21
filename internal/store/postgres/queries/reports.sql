@@ -77,3 +77,29 @@ WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
   AND t.kind = 'expense'
 ORDER BY t.amount_cents DESC, t.occurred_at DESC
 LIMIT sqlc.arg(lim);
+
+-- name: ListExportRows :many
+-- Lançamentos do filtro para o /exportar, do mais antigo ao mais novo (com a origem).
+SELECT
+    t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.source,
+    t.installment_n, t.installment_total,
+    EXISTS (SELECT 1 FROM attachments an
+            WHERE an.deleted_at IS NULL AND (an.transaction_id = t.id OR an.transaction_id IN
+                (SELECT g.id FROM transactions g WHERE g.installment_group_id = t.installment_group_id))) AS has_attachment,
+    a.name AS account_name,
+    ta.name AS transfer_account_name,
+    c.name AS category_name,
+    p.name AS parent_category_name
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
+  AND t.occurred_at >= sqlc.arg(period_from) AND t.occurred_at < sqlc.arg(period_to)
+  AND (sqlc.narg(kind)::TEXT IS NULL OR t.kind = sqlc.narg(kind)::TEXT)
+  AND (sqlc.narg(category_id)::BIGINT IS NULL OR t.category_id = sqlc.narg(category_id)::BIGINT OR c.parent_id = sqlc.narg(category_id)::BIGINT)
+  AND (sqlc.narg(account_id)::BIGINT IS NULL OR t.account_id = sqlc.narg(account_id)::BIGINT OR t.transfer_account_id = sqlc.narg(account_id)::BIGINT)
+  AND (sqlc.narg(text)::TEXT IS NULL OR translate(lower(t.description), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn') LIKE '%' || sqlc.narg(text)::TEXT || '%' ESCAPE '\')
+ORDER BY t.occurred_at, t.id
+LIMIT sqlc.arg(lim);

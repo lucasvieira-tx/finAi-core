@@ -11,7 +11,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
 | 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
 | 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
-| 6 — Consultas e relatórios | 🟨 | v0.7.0 |
+| 6 — Consultas e relatórios | 🟨 (código pronto; PRs, tag e uso real com o dono) | v0.7.0 |
 | 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
 | 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
 
@@ -190,6 +190,7 @@ fora (relatório com gráficos, CSV e PDF).
 - ✅ `feat/f6-consultas` ([0023](changes/0023-fase-6-consultas.md))
 - ✅ `feat/f6-perguntas` ([0024](changes/0024-fase-6-perguntas.md))
 - ✅ `feat/f6-relatorio` ([0025](changes/0025-fase-6-relatorio.md))
+- ✅ `feat/f6-exportar` ([0026](changes/0026-fase-6-exportar.md))
 
 | Branch | Entrega |
 |---|---|

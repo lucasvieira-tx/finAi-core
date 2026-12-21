@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [0.7.0] - 2026-12-21 — Fase 6: consultas e relatórios
+Sem migration nova. Rollback para 0.6.0 é seguro.
+
 ### Adicionado
 - ADRs 0013 (consultas, perguntas em linguagem natural, relatórios e exportação) e 0014 (gráficos
   e PDF), aceitas, e plano da Fase 6 ([0022](docs/changes/0022-fase-6-plano.md))
@@ -23,6 +27,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   `insights` no `/uso`); botão 📊 Relatório no `/gastos` do mês
   ([0025](docs/changes/0025-fase-6-relatorio.md))
 - Dependência `gonum.org/v1/plot` v0.17.0 para os gráficos (ADR 0014)
+- `/exportar [período] [csv|pdf]` (com os filtros do `/gastos`): CSV no formato do Excel
+  brasileiro (BOM, `;`, vírgula decimal, proteção contra fórmulas) e PDF com resumo, gráficos e
+  tabela de até 2.000 linhas ([0026](docs/changes/0026-fase-6-exportar.md))
 
 ## [0.6.0] - 2026-12-21 — Fase 5: áudio e foto
 Migration nova `00006` (`attachments`). Rollback para 0.5.0 é seguro: a tabela nova fica sem uso

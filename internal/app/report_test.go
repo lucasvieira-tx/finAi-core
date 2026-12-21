@@ -130,3 +130,32 @@ func TestInsights(t *testing.T) {
 		t.Error("sem base")
 	}
 }
+
+func TestExportRows(t *testing.T) {
+	l, _ := newLedger(t)
+	l.SetLocation(sp)
+	ctx := t.Context()
+	now := l.Now().In(sp)
+	cur := app.MonthPeriod(now, now, sp)
+	at := cur.From.AddDate(0, -1, 2).Add(9 * time.Hour)
+	addAt(t, l, app.KindExpense, 300, "c", "", at.Add(2*time.Hour))
+	addAt(t, l, app.KindExpense, 100, "a", "", at)
+	addAt(t, l, app.KindIncome, 200, "b", "", at.Add(time.Hour))
+
+	f, err := l.ParseFilter(ctx, "", "mes passado")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, more, err := l.ExportRows(ctx, f, 2)
+	if err != nil || !more || len(rows) != 2 || rows[0].Description != "a" || rows[1].Description != "b" || rows[0].Source != app.SourceCommand {
+		t.Fatalf("%+v %v %v", rows, more, err)
+	}
+	rows, more, err = l.ExportRows(ctx, f, 3)
+	if err != nil || more || len(rows) != 3 {
+		t.Fatalf("%d %v %v", len(rows), more, err)
+	}
+	m, err := l.MonthlyTotals(ctx, f.Period)
+	if err != nil || len(m) != app.ReportMonths || !m[5].Month.Equal(f.Period.From) || m[5].Expense != 400 || m[5].Income != 200 {
+		t.Fatalf("%+v %v", m, err)
+	}
+}
