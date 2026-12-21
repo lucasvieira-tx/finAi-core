@@ -11,8 +11,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
 | 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
 | 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
-| 6 — Consultas e relatórios | 🟨 (código pronto; PRs, tag e uso real com o dono) | v0.7.0 |
-| 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
+| 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
+| 7 — Orçamentos e recorrências | 🟨 (plano aguardando aprovação) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
 
 ---
@@ -239,9 +239,58 @@ Bot:  (documento finai-2026.pdf)
 - os logs não mostram valores nem descrições.
 
 ## Fase 7 — Orçamentos e recorrências
-- Orçamentos por categoria + alertas de 80% e 100%
-- Recorrências com confirmação
-- Scheduler: resumo semanal e mensal automático
+**Objetivo:** o bot passa a falar sozinho na hora certa: avisa quando um orçamento aperta,
+lembra das contas fixas no dia e manda o resumo da semana e do mês.
+- ⬜ Plano e ADR 0015 (orçamentos, recorrências e agendador), **aguardando aprovação**
+
+| Branch | Entrega |
+|---|---|
+| `docs/f7-plano` | ADR 0015 (Proposta), este plano, Fase 6 marcada como concluída |
+| `feat/f7-agendador` | Pacote `internal/scheduler` (ticker de 1 min, relógio injetável) e tabela `job_runs` (migration `00007`) para rodar cada job uma vez por período e recuperar o que ficou para trás. Envio de mensagens sem pergunta para o dono. A limpeza de comprovantes vira um job. `SCHEDULER_ENABLED` |
+| `feat/f7-orcamentos` | `budgets` e `budget_alerts` (migration `00008`). `/orcamento #categoria valor` (0 remove), `/orcamentos [mês]` com barra, %, quanto resta e ritmo. Alertas de 80% e 100% junto com a confirmação do lançamento, uma vez por nível por mês |
+| `feat/f7-recorrencias` | `recurrences` e `transactions.recurrence_id` (migration `00009`). `/recorrente [receita] valor descrição [#cat] [@conta] [quando]`, `/recorrentes` com ⏸️/▶️/🗑️. Job que cria o lançamento **pendente** no dia (`RECURRING_AT`) e manda o cartão "Foi pago?", sem duplicar e recuperando até 3 ocorrências perdidas |
+| `feat/f7-resumos` | Resumo semanal (domingo, `WEEKLY_SUMMARY_AT`, sem IA) e mensal (dia 1, `MONTHLY_SUMMARY_AT`, o `/relatorio` do mês anterior + fechamento dos orçamentos). Variáveis para desligar. `VERSION` 0.8.0 |
+
+**Como vai ficar:**
+```
+Você: /orcamento #alimentacao 1500
+Bot:  🎯 Orçamento de Alimentação: R$ 1.500,00 por mês. Neste mês: R$ 930,00 (62%).
+
+Você: /gasto 320 mercado #mercado
+Bot:  ✅ Despesa · R$ 320,00 · Mercado (Alimentação) …
+      ⚠️ Alimentação chegou a 83% do orçamento: R$ 1.250,00 de R$ 1.500,00 (restam R$ 250,00).
+
+Você: /orcamentos
+Bot:  🎯 Orçamentos · dezembro
+      Alimentação  ▓▓▓▓▓▓▓▓░░ 83%  R$ 1.250 de R$ 1.500 · restam R$ 250
+      Transporte   ▓▓▓░░░░░░░ 31%  R$ 155 de R$ 500 · restam R$ 345
+      No ritmo atual, Alimentação fecha o mês em R$ 1.840.
+
+Você: /recorrente 1800 aluguel #moradia todo dia 5
+Bot:  🔁 Aluguel · R$ 1.800,00 · Moradia · todo dia 5. Próximo: 05/01.
+
+(dia 5, 08:00)
+Bot:  🔁 Aluguel · R$ 1.800,00 · Moradia · vence hoje. Foi pago?
+      [✅ Confirmar] [🏷️ Categoria] [❌ Não desta vez]
+
+(domingo, 20:00)
+Bot:  🗓️ Semana 15/12 a 21/12: despesas R$ 812,40 ▼ 12% · receitas R$ 0,00
+      1. Alimentação R$ 410,00 · 2. Transporte R$ 150,00 · 3. Lazer R$ 98,00
+      🎯 Alimentação em 83% · ⏳ 2 pendentes · 🔁 próximos 7 dias: Netflix (27/12)
+```
+
+**Fora desta fase:**
+- recorrência por texto livre com a IA ("todo mês pago 1.800 de aluguel");
+- transferências e parcelamentos recorrentes;
+- orçamento com valor diferente a cada mês, orçamento total ou de receita;
+- ligar e desligar os resumos pelo chat (nesta fase, pelo `.env`);
+- backup automático (Fase 8).
+
+**Pronto quando:**
+- um orçamento avisa em 80% e 100% uma vez só no mês;
+- uma recorrência gera um único pendente por ocorrência, mesmo com reinício no meio;
+- os resumos chegam no horário e não se repetem depois de um reinício;
+- nada novo é gravado como confirmado sem o toque do dono.
 
 ## Fase 8 — Robustez (v1.0.0)
 - Backup diário + cópia externa + guia de restauração

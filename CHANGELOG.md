@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+### Adicionado
+- ADR 0015 (orçamentos, recorrências e agendador próprio), como Proposta, e plano da Fase 7
+  ([0027](docs/changes/0027-fase-7-plano.md))
 
 ## [0.7.0] - 2026-12-21 — Fase 6: consultas e relatórios
 Sem migration nova. Rollback para 0.6.0 é seguro.
