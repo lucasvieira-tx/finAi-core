@@ -1,0 +1,60 @@
+# CLAUDE.md — Contexto do projeto para IAs
+
+> Leia este arquivo inteiro antes de qualquer tarefa. Ele vale para Claude e qualquer outra IA
+> (o `AGENTS.md` aponta para cá).
+
+## O que é
+
+**finAi-core** é um assistente financeiro pessoal no **Telegram**, para **um único usuário**
+(o dono, João Lucas). Ele registra receitas e despesas enviadas por texto, áudio ou foto de
+comprovante; a IA (OpenAI) extrai os dados e sugere a categoria; o usuário confirma por botões.
+Pelo bot também saem consultas, orçamentos, recorrências e relatórios (texto, gráficos, CSV, PDF).
+Não há dashboard web. Roda em Docker numa VPS.
+
+## Estado atual
+
+- **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
+- Até a Fase 1 não existe código Go, só documentação.
+
+## Onde está cada coisa
+
+| Preciso de… | Leia |
+|---|---|
+| O que o produto deve fazer | `docs/PRD.md` |
+| Em que fase estamos / o que vem depois | `docs/ROADMAP.md` |
+| Como o código é organizado | `docs/ARCHITECTURE.md` |
+| Por que tal tecnologia foi escolhida (e se já foi aprovada) | `docs/decisions/` |
+| Como trabalhar (branches, commits, versões, docs) | `docs/WORKFLOW.md` |
+| O que cada mudança fez e por quê | `docs/changes/` + `CHANGELOG.md` |
+
+## Regras obrigatórias
+
+1. **Trabalhe em fases.** Antes de implementar uma fase, apresente o plano e espere aprovação.
+2. **Peça autorização para mudanças estruturais** (stack, libs, banco, estrutura de pastas,
+   infra): crie ou atualize uma ADR como *Proposta* e só implemente quando ela estiver *Aceita*.
+   Não implemente nada que dependa de ADR *Proposta*.
+3. **Um branch por escopo de mudança** (`feat/`, `fix/`, `docs/`, `chore/`, `refactor/` + `fN-`).
+   Nunca commite direto em `main`.
+4. **Toda mudança documentada:** entrada no `CHANGELOG.md` + arquivo em `docs/changes/`
+   (template em `docs/changes/TEMPLATE.md`) + status no `ROADMAP.md`. Ver `docs/WORKFLOW.md` §5.
+5. **Conventional Commits** em português.
+6. Comunicação com o dono em **português (pt-BR)**.
+
+## Regras de domínio
+
+- Dinheiro sempre em **centavos (`int64`)**, nunca `float`. Moeda BRL.
+- Fuso `America/Sao_Paulo` para datas exibidas e para "hoje/ontem".
+- A IA **sugere**, o usuário **confirma**: nada da IA é gravado como confirmado sem aceite.
+- Saídas da IA passam por **schema estruturado + validação** em código.
+- A IA nunca gera SQL. Perguntas em linguagem natural viram filtros estruturados.
+- Só o `TELEGRAM_ALLOWED_USER_ID` é atendido. Os demais são ignorados silenciosamente.
+- Não logar dados financeiros completos nem segredos.
+
+## Stack (ver status das ADRs)
+
+Go (≥1.24) · Telegram Bot API · OpenAI · PostgreSQL · Docker Compose · VPS.
+Bibliotecas propostas em `docs/decisions/0004-bibliotecas.md`.
+
+## Comandos
+
+_(A partir da Fase 1, documente aqui: build, test, lint, migrations, rodar local.)_
