@@ -6,7 +6,7 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 ### Adicionado
-- ADRs 0009 (entradas por resposta) e 0010 (contas, cartão, faturas e parcelas), propostas, e
+- ADRs 0009 (entradas por resposta) e 0010 (contas, cartão, faturas e parcelas), aceitas, e
   plano da Fase 4 ([0012](docs/changes/0012-fase-4-plano.md))
 
 ## [0.4.0] - 2026-12-21 — Fase 3: IA no texto

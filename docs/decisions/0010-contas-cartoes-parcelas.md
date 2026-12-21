@@ -1,8 +1,8 @@
 # 0010 — Contas, cartão de crédito, faturas e parcelas
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 O schema da Fase 1 já tem contas com tipo (`checking`, `wallet`, `savings`, `credit_card`), dia

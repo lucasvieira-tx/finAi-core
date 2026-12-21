@@ -15,5 +15,5 @@ Decisões estruturais **só passam a Aceita com aprovação do dono do projeto.*
 | 0006 | Telegram por long polling (webhook opcional depois) | Aceita |
 | 0007 | Deploy: imagem no GHCR + compose de produção na VPS | Aceita |
 | 0008 | Uso da OpenAI: structured outputs, validação, regras aprendidas, teto de custo | Aceita |
-| 0009 | Entradas em duas etapas por resposta à mensagem do bot (`pending_inputs`) | Proposta |
-| 0010 | Contas, cartão de crédito, faturas e parcelas | Proposta |
+| 0009 | Entradas em duas etapas por resposta à mensagem do bot (`pending_inputs`) | Aceita |
+| 0010 | Contas, cartão de crédito, faturas e parcelas | Aceita |

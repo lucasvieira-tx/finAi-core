@@ -1,8 +1,8 @@
 # 0009 — Entradas em duas etapas por resposta à mensagem do bot
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 Até a Fase 3, tudo cabe em uma mensagem (`/gasto 45 ifood`) ou em botões. A Fase 4 traz ações

@@ -7,8 +7,8 @@
 - **ADRs relacionadas:** 0009, 0010
 
 ## O que mudou
-- ADR 0009 (entradas em duas etapas por resposta à mensagem do bot), *Proposta*
-- ADR 0010 (contas, cartão de crédito, faturas e parcelas), *Proposta*
+- ADR 0009 (entradas em duas etapas por resposta à mensagem do bot), aprovada pelo dono em 2026-12-21
+- ADR 0010 (contas, cartão de crédito, faturas e parcelas), aprovada pelo dono em 2026-12-21
 - Plano detalhado da Fase 4 no `docs/ROADMAP.md`
 - Fase 3 marcada como concluída (v0.4.0 publicada)
 

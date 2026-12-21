@@ -9,7 +9,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 1 — Fundação | ✅ | v0.2.0 |
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
 | 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
-| 4 — Categorias, contas, edição | ⏸️ | v0.5.0 |
+| 4 — Categorias, contas, edição | 🟨 | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
 | 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
@@ -93,7 +93,7 @@ vezes, a confirmação e a correção funcionam por botões, e o custo aparece n
 ## Fase 4 — Categorias, contas e edição
 **Objetivo:** organizar as próprias categorias e contas, usar cartão de crédito com fatura e
 parcelas, e corrigir qualquer lançamento.
-- ⏸️ Plano e ADRs 0009/0010 aguardando aprovação
+- ✅ Plano e ADRs 0009/0010 aprovados em 2026-12-21
 
 | Branch | Entrega |
 |---|---|
