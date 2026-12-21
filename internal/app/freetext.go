@@ -49,22 +49,26 @@ func NewFreeText(l *Ledger, client StructuredAI, loc *time.Location, now func() 
 
 // extraction é a resposta da IA. Todos os campos são texto ou enum: nada de número em float.
 type extraction struct {
-	IsTransaction  bool   `json:"is_transaction"`
-	Kind           string `json:"kind"`
-	Amount         string `json:"amount"`
-	Date           string `json:"date"`
-	Description    string `json:"description"`
-	CategoryTag    string `json:"category_tag"`
-	Account        string `json:"account"`
-	Installments   int    `json:"installments"`
-	PerInstallment bool   `json:"amount_per_installment"`
+	Intent         string          `json:"intent"` // transaction | question | other (vazio = transaction)
+	Query          queryExtraction `json:"query"`  // só com intent = question
+	IsTransaction  bool            `json:"is_transaction"`
+	Kind           string          `json:"kind"`
+	Amount         string          `json:"amount"`
+	Date           string          `json:"date"`
+	Description    string          `json:"description"`
+	CategoryTag    string          `json:"category_tag"`
+	Account        string          `json:"account"`
+	Installments   int             `json:"installments"`
+	PerInstallment bool            `json:"amount_per_installment"`
 }
 
 var extractionSchema = map[string]any{
 	"type":                 "object",
 	"additionalProperties": false,
-	"required":             []string{"is_transaction", "kind", "amount", "date", "description", "category_tag", "account", "installments", "amount_per_installment"},
+	"required":             []string{"intent", "query", "is_transaction", "kind", "amount", "date", "description", "category_tag", "account", "installments", "amount_per_installment"},
 	"properties": map[string]any{
+		"intent":                 map[string]any{"type": "string", "enum": []string{"transaction", "question", "other"}},
+		"query":                  querySchema,
 		"is_transaction":         map[string]any{"type": "boolean"},
 		"kind":                   map[string]any{"type": "string", "enum": []string{"expense", "income"}},
 		"amount":                 map[string]any{"type": "string", "description": "valor como escrito, ex.: 45,90; vazio se não houver"},
@@ -77,20 +81,36 @@ var extractionSchema = map[string]any{
 	},
 }
 
-// Interpret extrai um lançamento do texto e o grava como pendente.
+// Outcome é o que o texto livre virou: um lançamento pendente ou uma pergunta (ADR 0013 §4).
+type Outcome struct {
+	Tx       TxView
+	Question *Question // não nil: é uma pergunta, e Tx fica vazio
+}
+
+// Interpret extrai um lançamento do texto e o grava como pendente. Uma pergunta devolve
+// ErrNotATransaction (use Understand para tratar perguntas).
 func (f *FreeText) Interpret(ctx context.Context, text string) (TxView, error) {
+	o, err := f.interpret(ctx, text, SourceText)
+	if err == nil && o.Question != nil {
+		err = ErrNotATransaction
+	}
+	return o.Tx, err
+}
+
+// Understand é o texto livre completo: lançamento pendente ou pergunta.
+func (f *FreeText) Understand(ctx context.Context, text string) (Outcome, error) {
 	return f.interpret(ctx, text, SourceText)
 }
 
-func (f *FreeText) interpret(ctx context.Context, text string, source Source) (TxView, error) {
+func (f *FreeText) interpret(ctx context.Context, text string, source Source) (Outcome, error) {
 	text = strings.TrimSpace(text)
 	if len([]rune(text)) > MaxFreeTextLen {
-		return TxView{}, ErrTextTooLong
+		return Outcome{}, ErrTextTooLong
 	}
 
 	system, err := f.prompt(ctx)
 	if err != nil {
-		return TxView{}, err
+		return Outcome{}, err
 	}
 	var ex extraction
 	err = f.ai.Structured(ctx, ai.Request{
@@ -99,18 +119,26 @@ func (f *FreeText) interpret(ctx context.Context, text string, source Source) (T
 		User:            text,
 		SchemaName:      "lancamento",
 		Schema:          extractionSchema,
-		MaxOutputTokens: 300,
+		MaxOutputTokens: 400,
 	}, &ex)
 	if err != nil {
-		return TxView{}, err
+		return Outcome{}, err
+	}
+	switch ex.Intent {
+	case "question":
+		q := f.question(ctx, ex.Query)
+		return Outcome{Question: &q}, nil
+	case "other":
+		return Outcome{}, ErrNotATransaction
 	}
 
 	in, err := f.validate(ex, MaxPastDays)
 	if err != nil {
-		return TxView{}, err
+		return Outcome{}, err
 	}
 	in.Source = source
-	return f.ledger.Add(ctx, in)
+	v, err := f.ledger.Add(ctx, in)
+	return Outcome{Tx: v}, err
 }
 
 // validate confere cada campo da IA e monta a entrada do lançamento.
@@ -200,6 +228,14 @@ Campos:
 - installments: número de parcelas se a mensagem falar em parcelamento ("em 10x", "10 vezes", "parcelei em 3"); senão 1.
 - amount_per_installment: true só se o valor escrito for o de cada parcela ("10x de 300"); false se for o total ("3000 em 10x") ou à vista.
 - account: a tag da conta da lista de contas, só se a mensagem citar a conta ou o cartão ("no nubank", "no crédito do inter"). Se não citar: vazio.
+- intent: "transaction" se a mensagem registra um gasto ou recebimento; "question" se pergunta sobre os gastos ou receitas já registrados ("quanto gastei com uber esse mês?", "quanto recebi em novembro?", "meus gastos com mercado"); "other" para o resto. Com "question", is_transaction = false e os campos do lançamento ficam vazios.
+- query: preencha só com intent = "question"; senão, deixe os textos vazios e metric = "total", kind = "expense".
+  - metric: "total" (quanto), "count" (quantas vezes), "by_category" (em que gastei, por categoria), "list" (quais foram, mostrar os lançamentos).
+  - kind: "expense" para gastos, "income" para receitas.
+  - from e to: AAAA-MM-DD, os dois incluídos. Resolva "esse mês" (do dia 1 até hoje), "mês passado", "semana passada", "ontem", "em novembro", "este ano". Sem período na pergunta: do dia 1 deste mês até hoje.
+  - category_tag: a tag de uma categoria da lista, só se a pergunta citar uma categoria ("alimentação", "transporte", "lazer"). Senão: vazio.
+  - text: o nome de um estabelecimento, serviço ou item citado ("uber", "ifood", "netflix", "padaria"), em minúsculas, para procurar na descrição. Senão: vazio.
+  - account: a tag da conta, só se a pergunta citar a conta ou o cartão. Senão: vazio.
 `, weekdaysPT[now.Weekday()], now.Format("2006-01-02"))
 	if err := f.writeLists(ctx, &b); err != nil {
 		return "", err

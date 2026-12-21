@@ -14,6 +14,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   ✏️ Editar mantendo o filtro
 - Períodos em português: `hoje`, `ontem`, `semana`, `mês passado`, `dezembro`, `2026`, `30d`,
   `01/12 a 15/12`
+- Perguntas em linguagem natural, por texto ou voz ("quanto gastei com uber esse mês?"): a IA
+  traduz em filtros e o código responde com o resumo ou o extrato; a IA não vê os valores
+  ([0024](docs/changes/0024-fase-6-perguntas.md))
 
 ## [0.6.0] - 2026-12-21 — Fase 5: áudio e foto
 Migration nova `00006` (`attachments`). Rollback para 0.5.0 é seguro: a tabela nova fica sem uso

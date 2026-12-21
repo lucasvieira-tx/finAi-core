@@ -120,6 +120,11 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `Label` e `Previous`. `Ledger.ParseFilter(kind, "[período] [#cat] [@conta] [texto]")` →
   `Filter`; `Sum`, `ByCategory` (raiz; subcategoria se filtrou categoria), `Summarize`, `Find`.
   Só confirmados já ocorridos; texto vai como parâmetro `LIKE` escapado (`queries/reports.sql`)
+- `internal/app/question.go` — perguntas (ADR 0013 §4): o schema do texto livre tem `intent`
+  (`transaction`/`question`/`other`; vazio = transaction) e `query`. `FreeText.Understand` /
+  `UnderstandAudio` devolvem `Outcome{Tx | Question}`; `Interpret` recusa perguntas
+  (`ErrNotATransaction`). A validação nunca falha: o que não vale vira `Question.Notes`. A
+  resposta é do código (`answerReply` no bot), a IA não vê números
 - `internal/app/edit.go` — `Edit(id, following, Change{…})` e `DeleteConfirmed`: só confirmados;
   `following` = esta parcela e as próximas; data desloca mantendo a hora; categoria ensina regra.
   Botões do confirmado: `doneButtons(v)` (↩️ Desfazer + ✏️ Editar, prefixo `ed:`; + 📎 se houver comprovante)

@@ -44,26 +44,35 @@ func AudioFilename(mime string) string {
 
 // InterpretAudio transcreve o áudio e segue o caminho do texto livre (ADR 0011 §1), com
 // source = audio. Devolve também a transcrição, mesmo quando a extração falha (para o bot
-// mostrar o que entendeu). O áudio não é guardado.
+// mostrar o que entendeu). O áudio não é guardado. Uma pergunta devolve ErrNotATransaction.
 func (f *FreeText) InterpretAudio(ctx context.Context, audio []byte, mime string, seconds int) (TxView, string, error) {
+	o, text, err := f.UnderstandAudio(ctx, audio, mime, seconds)
+	if err == nil && o.Question != nil {
+		err = ErrNotATransaction
+	}
+	return o.Tx, text, err
+}
+
+// UnderstandAudio é o InterpretAudio que também aceita perguntas (ADR 0013 §4).
+func (f *FreeText) UnderstandAudio(ctx context.Context, audio []byte, mime string, seconds int) (Outcome, string, error) {
 	if !f.CanTranscribe() {
-		return TxView{}, "", ErrAudioOff
+		return Outcome{}, "", ErrAudioOff
 	}
 	if seconds > MaxAudioSeconds {
-		return TxView{}, "", ErrAudioTooLong
+		return Outcome{}, "", ErrAudioTooLong
 	}
 	name := AudioFilename(mime)
 	if name == "" {
-		return TxView{}, "", ErrAudioFormat
+		return Outcome{}, "", ErrAudioFormat
 	}
 	text, err := f.tr.Transcribe(ctx, audio, name, mime, seconds)
 	if err != nil {
-		return TxView{}, "", err
+		return Outcome{}, "", err
 	}
 	text = strings.Join(strings.Fields(text), " ")
 	if text == "" {
-		return TxView{}, "", ErrAudioEmpty
+		return Outcome{}, "", ErrAudioEmpty
 	}
-	v, err := f.interpret(ctx, text, SourceAudio)
-	return v, text, err
+	o, err := f.interpret(ctx, text, SourceAudio)
+	return o, text, err
 }

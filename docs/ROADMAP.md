@@ -188,6 +188,7 @@ fora (relatório com gráficos, CSV e PDF).
 - ✅ Plano e ADRs 0013 (consultas, perguntas e relatórios) e 0014 (gráficos e PDF) aprovados em
   2026-12-21
 - ✅ `feat/f6-consultas` ([0023](changes/0023-fase-6-consultas.md))
+- ✅ `feat/f6-perguntas` ([0024](changes/0024-fase-6-perguntas.md))
 
 | Branch | Entrega |
 |---|---|
