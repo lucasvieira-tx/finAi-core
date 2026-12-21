@@ -97,6 +97,8 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `Alerter` (ADR 0016 §2): todo `log.Error` vira "🚨 Erro: <mensagem> (<componente>)" no Telegram
   (componente = atributos `job`/`route`/`check`/`purpose`; nenhum outro atributo sai). Escreva a
   mensagem do `Error` como texto fixo, sem dados; o que varia vai em atributos
+- `internal/ratelimit` — `Window.Allow()` (janela deslizante em memória, ADR 0016 §3); usado no
+  `Dispatcher.SetRateLimit` (`RATE_LIMIT_MESSAGES`) e no `ai.Client`
 - `internal/httpserver` — `net/http`; dependências entram no `/healthz` via `HealthChecker`
   (banco e agendador). `Heartbeat` faz o GET do `HEARTBEAT_URL` (nunca logue a URL). O `/status`
   é `telegram.RegisterStatus` (`status.go`)
@@ -111,7 +113,8 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 - `internal/ai` — única porta para a OpenAI. `Client.Structured(ctx, ai.Request{Purpose, System,
   User, SchemaName, Schema}, &out)`: JSON Schema estrito, timeout, registra custo em `ai_calls`,
   respeita o teto mensal. Trate `ErrDisabled`/`ErrBudgetExceeded`/`ErrUnavailable`/`ErrRefused`/
-  `ErrTruncated`/`ErrInvalidOutput` com mensagem amigável e saída pelos comandos. Custos em
+  `ErrTruncated`/`ErrInvalidOutput` com mensagem amigável (`ErrRateLimited`, de `RATE_LIMIT_AI`,
+  embrulha `ErrUnavailable`) e saída pelos comandos. Custos em
   micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta.
   Áudio: `Client.Transcribe(ctx, bytes, "voz.ogg", mime, segundos)` (custo = segundos × preço/min,
   finalidade `transcribe`); `app.FreeText.InterpretAudio` transcreve e segue o texto livre.

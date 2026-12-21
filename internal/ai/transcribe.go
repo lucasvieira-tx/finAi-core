@@ -37,6 +37,9 @@ func (c *Client) Transcribe(ctx context.Context, audio []byte, filename, mime st
 	if c.cfg.TranscribeModel == "" {
 		return "", ErrNotConfigured
 	}
+	if err := c.allow(PurposeTranscribe); err != nil {
+		return "", err
+	}
 	usage, err := c.MonthUsage(ctx)
 	if err != nil {
 		return "", fmt.Errorf("ai: consultando uso: %w", err)

@@ -89,6 +89,10 @@ type Config struct {
 	ErrorAlertsEnabled bool   `env:"ERROR_ALERTS_ENABLED" envDefault:"true"`
 	HeartbeatURL       string `env:"HEARTBEAT_URL"`
 
+	// Limites por minuto (ADR 0016 §3), em memória; 0 = sem limite. Os jobs não contam.
+	RateLimitMessages int `env:"RATE_LIMIT_MESSAGES" envDefault:"30"`
+	RateLimitAI       int `env:"RATE_LIMIT_AI" envDefault:"20"`
+
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
 
@@ -154,6 +158,9 @@ func (c *Config) validate() error {
 
 	if c.BackupMaxAge < time.Hour {
 		errs = append(errs, errors.New("BACKUP_MAX_AGE deve ser de pelo menos 1h (ex.: 26h)"))
+	}
+	if c.RateLimitMessages < 0 || c.RateLimitAI < 0 {
+		errs = append(errs, errors.New("RATE_LIMIT_MESSAGES e RATE_LIMIT_AI não podem ser negativos (0 = sem limite)"))
 	}
 	if c.HeartbeatURL != "" {
 		// a mensagem não repete a URL (pode ter um código secreto)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 const owner = int64(7)
@@ -181,5 +182,44 @@ func TestStartAndHelp(t *testing.T) {
 	}
 	if strings.Contains(out[1].Reply.Text, "/start") || !strings.Contains(out[1].Reply.Text, "/ajuda") || !strings.Contains(out[1].Reply.Text, "Mostra o saldo") {
 		t.Errorf("/ajuda: %q", out[1].Reply.Text)
+	}
+}
+
+func TestRateLimitMessages(t *testing.T) {
+	d, c, m := newTestDispatcher()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	d.now = func() time.Time { return now }
+	d.SetRateLimit(3)
+	calls := 0
+	d.HandleCommand(Command{Name: "saldo", Handler: func(context.Context, *Ctx) error { calls++; return nil }})
+	d.HandleCallback("x", func(context.Context, *Ctx) error { calls++; return nil })
+
+	for i := range 6 {
+		d.Dispatch(t.Context(), msg(int64(i+1), "/saldo"))
+	}
+	d.Dispatch(t.Context(), cb(7, "x:1"))
+	if calls != 3 {
+		t.Errorf("handlers chamados = %d, quer 3", calls)
+	}
+	out := c.all()
+	if len(out) != 2 || out[0].Kind != "send" || out[0].Reply.Text != MsgRateLimited ||
+		out[1].Kind != "answer" || out[1].Text != MsgRateLimited {
+		t.Errorf("deveria avisar uma vez por mensagem e sempre no botão: %+v", out)
+	}
+	if len(m.seen) != 3 {
+		t.Errorf("os ignorados não são marcados como processados: %v", m.seen)
+	}
+
+	now = now.Add(time.Minute)
+	d.Dispatch(t.Context(), msg(8, "/saldo"))
+	if calls != 4 {
+		t.Errorf("minuto seguinte deveria atender: calls=%d", calls)
+	}
+	// nova rajada avisa de novo
+	for i := range 3 {
+		d.Dispatch(t.Context(), msg(int64(9+i), "/saldo"))
+	}
+	if n := len(c.all()); n != 3 {
+		t.Errorf("nova rajada deveria avisar de novo: %+v", c.all())
 	}
 }

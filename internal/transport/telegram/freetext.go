@@ -235,6 +235,8 @@ func freeTextError(err error) error {
 		return Userf("O teto mensal da IA foi atingido (veja /uso). " + msgUseCommand)
 	case errors.Is(err, ai.ErrRefused), errors.Is(err, ai.ErrInvalidOutput):
 		return Userf("Não consegui entender essa mensagem. Tente escrever de outro jeito. " + msgUseCommand)
+	case errors.Is(err, ai.ErrRateLimited):
+		return Userf("Muitas mensagens para a IA neste minuto. Espere um pouco e mande de novo. " + msgUseCommand)
 	case errors.Is(err, ai.ErrUnavailable), errors.Is(err, ai.ErrTruncated):
 		return Userf("Não consegui falar com a IA agora. Tente de novo em instantes. " + msgUseCommand)
 	}
