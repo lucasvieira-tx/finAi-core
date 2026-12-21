@@ -24,3 +24,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0015 | [Contas, cartões, @conta e transferências](0015-fase-4-contas.md) | 4 | 0.5.0 | `feat/f4-contas` |
 | 0016 | [Fatura do cartão, pagamento e parcelamento](0016-fase-4-cartao.md) | 4 | 0.5.0 | `feat/f4-cartao` |
 | 0017 | [Editar e excluir lançamentos](0017-fase-4-edicao.md) | 4 | 0.5.0 | `feat/f4-edicao` |
+| 0018 | [Plano da Fase 5 (áudio e foto)](0018-fase-5-plano.md) | 5 | 0.6.0 | `docs/f5-plano` |

@@ -9,8 +9,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 1 — Fundação | ✅ | v0.2.0 |
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
 | 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
-| 4 — Categorias, contas, edição | 🟨 (código pronto; PRs, tag e uso real com o dono) | v0.5.0 |
-| 5 — Áudio e foto | ⬜ | v0.6.0 |
+| 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
+| 5 — Áudio e foto | 🟨 | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
 | 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
 | 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
@@ -135,8 +135,49 @@ automáticos (lance à mão), importar extrato de banco.
 qualquer lançamento, tudo com botões.
 
 ## Fase 5 — Áudio e foto
-- Download de arquivos do Telegram, transcrição de voz
-- Leitura de comprovante por vision, anexos guardados
+**Objetivo:** registrar um gasto mandando uma mensagem de voz ou a foto do comprovante, com o
+mesmo cartão de confirmação do texto.
+- ✅ Plano e ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL) aprovados em
+  2026-12-21
+
+| Branch | Entrega |
+|---|---|
+| `docs/f5-plano` | ADRs 0011 e 0012, este plano, Fase 4 marcada como concluída |
+| `feat/f5-arquivos` | O bot recebe voz, áudio, foto e imagem como arquivo (antes só texto): `Request` ganha o arquivo, o dispatcher ganha `HandleMedia`. Download pelo `getFile` com limite de tamanho e sem logar a URL. "digitando…" enquanto processa. Tabela `attachments` (migration `00006`) e o store dela |
+| `feat/f5-audio` | `ai.Client.Transcribe` (custo por minuto em `ai_calls`, teto mensal, finalidade `transcribe`). Voz → transcrição → `FreeText.Interpret` com `source = audio`. O cartão mostra `🎙️ "…"`. Voz acima de 2 min recusada sem chamar a IA. Novas variáveis `OPENAI_TRANSCRIBE_MODEL` e `OPENAI_PRICE_TRANSCRIBE_PER_MIN` |
+| `feat/f5-foto` | Imagem no `ai.Client.Structured`; `FreeText.InterpretReceipt` (estabelecimento, valor, data até 1 ano, conta, parcelas; legenda como dica). Foto guardada em `attachments` e ligada ao lançamento. Botão 📎 Comprovante (cartão, ✏️ Editar, 📎 no extrato). Aviso de comprovante repetido (mesmo valor, data e descrição parecida, ou mesmo `sha256`). `/uso` por finalidade. `OPENAI_VISION_MODEL`, `AI_VISION_ENABLED`. Limpeza dos bytes de anexos excluídos há mais de 30 dias. `VERSION` 0.6.0 |
+
+**Como vai ficar:**
+```
+Você: 🎙️ (voz, 4 s) "gastei quarenta e cinco no mercado ontem no nubank"
+Bot:  🎙️ "gastei 45 no mercado ontem no nubank"
+      📝 Confirma este lançamento?
+      💸 R$ 45,00 · Mercado (Alimentação)
+      mercado · Nubank · ontem
+      💳 Cai na fatura que fecha 05/01
+      [✅ Confirmar] [🏷️ Categoria] [🏦 Conta] [❌ Cancelar]
+
+Você: 📷 (foto do cupom) legenda: "no inter"
+Bot:  🧾 Li o comprovante
+      📝 Confirma este lançamento?
+      💸 R$ 87,40 · Mercado (Alimentação)
+      Supermercado Bom Preço · Inter · 19/12
+      [✅ Confirmar] [🏷️ Categoria] [🏦 Conta] [❌ Cancelar]
+
+Você: (a mesma foto de novo)
+Bot:  ⚠️ Parece repetido: R$ 87,40 em 19/12 · Supermercado Bom Preço
+      📝 Confirma este lançamento? …
+
+Você: /extrato → 📎 na linha → ✏️ Editar → 📎 Comprovante
+Bot:  (reenvia a foto)
+```
+
+**Fora desta fase:** PDF (comprovante de PIX e boleto), várias compras num cupom só, nota
+fiscal pela chave/QR code e transferências por voz ou foto.
+
+**Pronto quando:** voz e foto viram lançamento pendente com o cartão de sempre, o custo aparece
+no `/uso` separado por finalidade, o comprovante pode ser visto depois e nada de áudio, imagem
+ou transcrição aparece nos logs.
 
 ## Fase 6 — Consultas e relatórios
 - `/gastos`, perguntas em linguagem natural → filtros estruturados
