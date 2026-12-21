@@ -3,7 +3,7 @@ module github.com/lucasvieira-tx/finAi-core
 go 1.27.5
 
 require (
-	codeberg.org/go-pdf/fpdf v0.11.1
+	codeberg.org/go-pdf/fpdf v0.12.0
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/go-telegram/bot v1.32.0
 	github.com/google/uuid v1.6.0
