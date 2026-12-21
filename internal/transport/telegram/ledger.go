@@ -52,6 +52,10 @@ type Ledger interface {
 	ParseFilter(ctx context.Context, kind app.Kind, args string) (app.Filter, error)
 	Summarize(ctx context.Context, f app.Filter) (app.Summary, error)
 	Find(ctx context.Context, f app.Filter, page, size int) ([]app.TxView, bool, error)
+
+	SetBudget(ctx context.Context, tag string, cents int64) (app.BudgetStatus, error)
+	Budgets(ctx context.Context, p app.Period) ([]app.BudgetStatus, error)
+	BudgetAlerts(ctx context.Context, id int64) ([]app.BudgetAlert, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -87,6 +91,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	registerAccounts(d, l, h)
 	registerCards(d, l, h)
 	registerEdit(d, h)
+	registerBudgets(d, h)
 
 	d.HandleCallback("extrato", h.statementPage)
 	d.HandleCallback("desfazer", h.undo)
@@ -185,10 +190,14 @@ func (h *ledgerHandlers) add(kind app.Kind, usage string) HandlerFunc {
 		if kind == app.KindIncome {
 			title = "Receita registrada"
 		}
-		return c.Reply(ctx, Reply{
+		if err := c.Reply(ctx, Reply{
 			Text:    fmt.Sprintf("✅ <b>%s</b>\n%s%s", title, h.card(v), h.billHint(ctx, v)),
 			Buttons: doneButtons(v),
-		})
+		}); err != nil {
+			return err
+		}
+		h.sendBudgetAlerts(ctx, c, v.ID)
+		return nil
 	}
 }
 

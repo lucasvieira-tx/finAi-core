@@ -243,6 +243,7 @@ Bot:  (documento finai-2026.pdf)
 lembra das contas fixas no dia e manda o resumo da semana e do mês.
 - ✅ Plano e ADR 0015 (orçamentos, recorrências e agendador) aprovados em 2026-12-21
 - ✅ `feat/f7-agendador` ([0028](changes/0028-fase-7-agendador.md))
+- ✅ `feat/f7-orcamentos` ([0029](changes/0029-fase-7-orcamentos.md))
 
 | Branch | Entrega |
 |---|---|

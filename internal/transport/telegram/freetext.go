@@ -352,7 +352,11 @@ func (h *freeTextHandlers) confirm(ctx context.Context, c *Ctx, id int64) error 
 	}); err != nil {
 		return err
 	}
-	return c.Answer(ctx, title)
+	if err := c.Answer(ctx, title); err != nil {
+		return err
+	}
+	h.sendBudgetAlerts(ctx, c, v.ID)
+	return nil
 }
 
 func (h *freeTextHandlers) cancel(ctx context.Context, c *Ctx, id int64) error {

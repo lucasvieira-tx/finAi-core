@@ -222,7 +222,11 @@ func (h *editHandlers) apply(ctx context.Context, c *Ctx, id int64, scope string
 	if err := c.Edit(ctx, r); err != nil {
 		return err
 	}
-	return c.Answer(ctx, msg)
+	if err := c.Answer(ctx, msg); err != nil {
+		return err
+	}
+	h.sendBudgetAlerts(ctx, c, v.ID)
+	return nil
 }
 
 // applyReply grava a mudança de uma resposta e manda o menu de novo, numa mensagem nova.
@@ -239,7 +243,11 @@ func (h *editHandlers) applyReply(ctx context.Context, c *Ctx, in Input, ch app.
 	if err != nil {
 		return err
 	}
-	return c.Reply(ctx, r)
+	if err := c.Reply(ctx, r); err != nil {
+		return err
+	}
+	h.sendBudgetAlerts(ctx, c, v.ID)
+	return nil
 }
 
 func (h *editHandlers) replyAmount(ctx context.Context, c *Ctx, in Input) error {
