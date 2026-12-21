@@ -1,0 +1,136 @@
+// Comando finai: o assistente financeiro pessoal no Telegram.
+//
+// Uso:
+//
+//	finai                     sobe o app (padrão; o mesmo que "finai serve")
+//	finai migrate up|down|status
+//	finai healthcheck         consulta o /healthz local (usado pelo HEALTHCHECK do Docker)
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/config"
+	"github.com/lucasvieira-tx/finAi-core/internal/httpserver"
+	"github.com/lucasvieira-tx/finAi-core/internal/logger"
+	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres"
+	"github.com/lucasvieira-tx/finAi-core/internal/version"
+)
+
+const usage = "uso: finai [serve | migrate up|down|status | healthcheck | version]"
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "erro:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	cmd := "serve"
+	if len(args) > 0 {
+		cmd = args[0]
+	}
+
+	switch cmd {
+	case "serve":
+		return withApp(serve)
+	case "migrate":
+		if len(args) != 2 {
+			return errors.New(usage)
+		}
+		return withApp(func(ctx context.Context, _ config.Config, log *slog.Logger, store *postgres.Store) error {
+			return store.Migrate(ctx, postgres.MigrateCommand(args[1]), log)
+		})
+	case "healthcheck":
+		return healthcheck()
+	case "version":
+		fmt.Println(version.Version)
+		return nil
+	default:
+		return errors.New(usage)
+	}
+}
+
+// withApp carrega config, logger e banco, e chama fn com um contexto cancelado por SIGINT/SIGTERM.
+func withApp(fn func(context.Context, config.Config, *slog.Logger, *postgres.Store) error) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	level, _ := cfg.SlogLevel() // já validado em config.Load
+	log := logger.New(os.Stdout, level).With("app", "finai", "version", version.Version)
+	slog.SetDefault(log)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	store, err := postgres.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	return fn(ctx, cfg, log, store)
+}
+
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *postgres.Store) error {
+	log.Info("iniciando", "env", cfg.AppEnv, "timezone", cfg.Timezone)
+
+	if cfg.MigrateOnStart {
+		if err := store.Migrate(ctx, postgres.MigrateUp, log); err != nil {
+			return err
+		}
+	}
+
+	srv := httpserver.New(cfg.HTTPAddr, version.Version, log, store)
+	if err := srv.Run(ctx, cfg.ShutdownTimeout); err != nil {
+		return fmt.Errorf("servidor HTTP: %w", err)
+	}
+
+	log.Info("encerrado")
+	return nil
+}
+
+// healthcheck não carrega a config completa: só usa a porta de HTTP_ADDR,
+// e sempre consulta 127.0.0.1 (o próprio container).
+func healthcheck() error {
+	addr := os.Getenv("HTTP_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("HTTP_ADDR inválido %q: %w", addr, err)
+	}
+	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+		return fmt.Errorf("porta inválida em HTTP_ADDR %q", addr)
+	}
+	url := "http://" + net.JoinHostPort("127.0.0.1", port) + "/healthz"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) //nolint:gosec // G704: host fixo em 127.0.0.1, porta validada
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req) //nolint:gosec // G704: host fixo em 127.0.0.1, porta validada
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthz respondeu %d", resp.StatusCode)
+	}
+	return nil
+}

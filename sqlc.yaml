@@ -1,0 +1,27 @@
+# Gera código Go tipado a partir das queries SQL (ADR 0004). Rode `make sqlc` após editar.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations/        # o sqlc lê as seções "+goose Up" e ignora as "Down"
+    queries: internal/store/postgres/queries/
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/store/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true

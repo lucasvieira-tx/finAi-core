@@ -6,6 +6,26 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-12-21 — Fase 1: Fundação
+### Adicionado
+- Esqueleto do app em Go 1.27: entrypoint `cmd/finai`, config por env com validação,
+  logger JSON com mascaramento de segredos, `GET /healthz`, encerramento limpo
+  ([0002](docs/changes/0002-fase-1-estrutura-go.md))
+- `Makefile`, `.golangci.yml` (golangci-lint v2) e `.env.example`
+- PostgreSQL com pgx, migrations com goose embutidas no binário e queries tipadas com sqlc
+  ([0003](docs/changes/0003-fase-1-postgres-migrations.md))
+- Schema inicial: `accounts`, `categories`, `transactions`, `processed_updates`, com
+  conta e categorias padrão
+- Subcomandos `finai migrate up|down|status`, `finai healthcheck`, `finai version`
+- `/healthz` passa a verificar o banco
+- `Dockerfile` (distroless, não-root) e `docker-compose.yml` (app + Postgres 17)
+- Testes de integração com banco real (testcontainers ou `TEST_DATABASE_URL`)
+- CI no GitHub Actions: lint, testes com Postgres real, `sqlc diff` e build da imagem
+  ([0004](docs/changes/0004-fase-1-ci.md))
+
+### Alterado
+- Go 1.18 → **1.27.5** (ADR 0005)
+
 ## [0.1.0] - 2026-12-21 — Fase 0: Documentação
 ### Adicionado
 - PRD do produto (`docs/PRD.md`), roadmap em 9 fases (`docs/ROADMAP.md`) e arquitetura proposta

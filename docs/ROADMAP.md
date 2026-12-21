@@ -6,8 +6,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | Fase | Status | Versão |
 |---|---|---|
 | 0 — Documentação e decisões | ✅ | v0.1.0 |
-| 1 — Fundação | ⏸️ (plano aguardando aprovação) | v0.2.0 |
-| 2 — Bot Telegram + deploy | ⬜ | v0.3.0 |
+| 1 — Fundação | ✅ (em revisão nos PRs) | v0.2.0 |
+| 2 — Bot Telegram + deploy | ⏸️ (plano a apresentar) | v0.3.0 |
 | 3 — IA no texto | ⬜ | v0.4.0 |
 | 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
@@ -28,6 +28,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 - PostgreSQL via Docker Compose, migrations, camada de repositório
 - Health check, Makefile, lint, CI (GitHub Actions: build + test + lint)
 - **Pronto quando:** `docker compose up` sobe o app + banco e as migrations rodam
+- ✅ Plano aprovado em 2026-12-21. Branches: `chore/f1-estrutura-go` ✅ · `chore/f1-postgres-migrations` ✅ · `chore/f1-ci` ✅
 
 ## Fase 2 — Bot Telegram + deploy
 **Objetivo:** primeiro uso real, ainda sem IA.
