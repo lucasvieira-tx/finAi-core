@@ -11,6 +11,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Agendador próprio (`internal/scheduler`) com a tabela `job_runs` (migration `00007`): roda cada
   job uma vez por período e recupera o que ficou para trás; `SCHEDULER_ENABLED`. A limpeza diária
   dos comprovantes excluídos virou um job ([0028](docs/changes/0028-fase-7-agendador.md))
+- Orçamentos: `/orcamento #categoria valor` (limite mensal; 0 remove) e `/orcamentos [mês]` com
+  barra, quanto resta e o ritmo do mês; alertas de 80% e 100% junto com a confirmação do
+  lançamento, uma vez por nível no mês (migration `00008`) ([0029](docs/changes/0029-fase-7-orcamentos.md))
 
 ## [0.7.0] - 2026-12-21 — Fase 6: consultas e relatórios
 Sem migration nova. Rollback para 0.6.0 é seguro.

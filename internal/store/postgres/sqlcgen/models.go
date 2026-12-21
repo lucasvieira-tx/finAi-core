@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Account struct {
@@ -48,6 +49,21 @@ type Attachment struct {
 	Data                 []byte
 	CreatedAt            time.Time
 	DeletedAt            *time.Time
+}
+
+type Budget struct {
+	ID         int64
+	CategoryID int64
+	LimitCents int64
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type BudgetAlert struct {
+	BudgetID int64
+	Month    pgtype.Date
+	Level    int16
+	SentAt   time.Time
 }
 
 type Category struct {
