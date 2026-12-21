@@ -18,11 +18,16 @@ type Button struct {
 type Reply struct {
 	Text    string
 	Buttons [][]Button // linhas de botões
+
+	// ForceReply abre o campo de resposta do app citando esta mensagem (ADR 0009).
+	// Não combina com Buttons. Placeholder é o texto cinza do campo (até 64 caracteres).
+	ForceReply  bool
+	Placeholder string
 }
 
 // Client envia mensagens ao Telegram. Em produção é o botClient; nos testes, um fake.
 type Client interface {
-	Send(ctx context.Context, chatID int64, r Reply) error
+	Send(ctx context.Context, chatID int64, r Reply) (messageID int, err error)
 	Edit(ctx context.Context, chatID int64, messageID int, r Reply) error
 	AnswerCallback(ctx context.Context, callbackID, text string) error
 }
@@ -30,15 +35,22 @@ type Client interface {
 // botClient implementa Client sobre a biblioteca go-telegram/bot.
 type botClient struct{ b *bot.Bot }
 
-func (c botClient) Send(ctx context.Context, chatID int64, r Reply) error {
-	_, err := c.b.SendMessage(ctx, &bot.SendMessageParams{
+func (c botClient) Send(ctx context.Context, chatID int64, r Reply) (int, error) {
+	markup := keyboard(r.Buttons)
+	if r.ForceReply {
+		markup = &models.ForceReply{ForceReply: true, InputFieldPlaceholder: r.Placeholder}
+	}
+	m, err := c.b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:             chatID,
 		Text:               r.Text,
 		ParseMode:          models.ParseModeHTML,
-		ReplyMarkup:        keyboard(r.Buttons),
+		ReplyMarkup:        markup,
 		LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
 	})
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return m.ID, nil
 }
 
 func (c botClient) Edit(ctx context.Context, chatID int64, messageID int, r Reply) error {

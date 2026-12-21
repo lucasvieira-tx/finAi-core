@@ -12,6 +12,11 @@ import (
 	"runtime/debug"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/sqlcgen"
 )
 
 // HandlerFunc trata uma requisição. Um erro retornado vira log + mensagem genérica ao usuário;
@@ -58,6 +63,10 @@ type Dispatcher struct {
 	callbacks map[string]HandlerFunc // por prefixo de CallbackData ("extrato" em "extrato:2")
 	text      HandlerFunc            // texto que não é comando
 	textHint  string                 // dica do texto livre no /start e /ajuda (HTML)
+
+	inputs  InputStore           // perguntas abertas (ADR 0009); nil = desligado
+	replies map[string]ReplyFunc // por ação da pergunta
+	now     func() time.Time
 }
 
 // NewDispatcher cria um Dispatcher. client pode ser definido depois com SetClient
@@ -69,6 +78,8 @@ func NewDispatcher(allowedUserID int64, marker UpdateMarker, log *slog.Logger) *
 		log:           log,
 		commands:      map[string]Command{},
 		callbacks:     map[string]HandlerFunc{},
+		replies:       map[string]ReplyFunc{},
+		now:           time.Now,
 	}
 	d.text = func(ctx context.Context, c *Ctx) error { return c.Reply(ctx, Reply{Text: MsgFreeText}) }
 	return d
@@ -130,8 +141,16 @@ func (d *Dispatcher) Dispatch(ctx context.Context, req Request) {
 		return
 	}
 
-	c := &Ctx{Request: req, client: d.client}
-	route, h := d.route(&req)
+	c := &Ctx{Request: req, client: d.client, d: d}
+	route, h, err := d.replyRoute(ctx, &req)
+	if err != nil {
+		log.Error("falha ao ler pergunta aberta", "err", err)
+		d.replyError(ctx, &req, err)
+		return
+	}
+	if h == nil {
+		route, h = d.route(&req)
+	}
 	log = log.With("route", route)
 
 	defer func() {
@@ -191,7 +210,7 @@ func (d *Dispatcher) replyError(ctx context.Context, req *Request, err error) {
 		}
 		return
 	}
-	if e := d.client.Send(ctx, req.ChatID, Reply{Text: msg}); e != nil {
+	if _, e := d.client.Send(ctx, req.ChatID, Reply{Text: msg}); e != nil {
 		d.log.Warn("falha ao enviar mensagem de erro", "err", e)
 	}
 }
@@ -200,19 +219,145 @@ func (d *Dispatcher) replyError(ctx context.Context, req *Request, err error) {
 type Ctx struct {
 	Request
 	client   Client
+	d        *Dispatcher
 	answered bool
 }
 
 // Reply envia uma nova mensagem no chat.
-func (c *Ctx) Reply(ctx context.Context, r Reply) error { return c.client.Send(ctx, c.ChatID, r) }
+func (c *Ctx) Reply(ctx context.Context, r Reply) error {
+	_, err := c.client.Send(ctx, c.ChatID, r)
+	return err
+}
 
 // Edit substitui a mensagem do bot onde o botão foi clicado (só em callbacks).
 func (c *Ctx) Edit(ctx context.Context, r Reply) error {
 	return c.client.Edit(ctx, c.ChatID, c.MessageID, r)
 }
 
+// Ask envia uma pergunta com resposta forçada e guarda o que se espera (ADR 0009). A resposta
+// do usuário a esta mensagem vai para o ReplyFunc registrado para in.Action. Uma pergunta nova
+// da mesma ação substitui a anterior.
+func (c *Ctx) Ask(ctx context.Context, r Reply, in Input) error {
+	return c.d.ask(ctx, c.ChatID, r, in)
+}
+
 // Answer responde o clique no botão (texto curto opcional, exibido como toast).
 func (c *Ctx) Answer(ctx context.Context, text string) error {
 	c.answered = true
 	return c.client.AnswerCallback(ctx, c.CallbackID, text)
+}
+
+// ---- perguntas abertas (ADR 0009) ----
+
+// InputTTL é quanto tempo uma pergunta do bot fica aberta.
+const InputTTL = 10 * time.Minute
+
+// MsgInputExpired é a resposta a uma pergunta vencida.
+const MsgInputExpired = "⌛ Essa pergunta expirou. Toque no botão de novo."
+
+// InputStore guarda as perguntas abertas (implementado por sqlcgen.Queries).
+type InputStore interface {
+	CreatePendingInput(ctx context.Context, arg sqlcgen.CreatePendingInputParams) error
+	GetPendingInput(ctx context.Context, arg sqlcgen.GetPendingInputParams) (sqlcgen.PendingInput, error)
+	DeletePendingInput(ctx context.Context, arg sqlcgen.DeletePendingInputParams) error
+	DeletePendingInputsByAction(ctx context.Context, arg sqlcgen.DeletePendingInputsByActionParams) error
+}
+
+// Input é o que uma pergunta aberta espera: a ação e o alvo.
+type Input struct {
+	Action   string // ex.: "edit_amount"
+	TargetID int64  // ex.: id do lançamento
+	Payload  string // dado extra opcional
+}
+
+// ReplyFunc trata a resposta a uma pergunta. c.Text é o texto respondido. Retornar um UserError
+// reenvia a mensagem do erro como uma nova pergunta da mesma ação (o usuário responde de novo);
+// retornar nil fecha a pergunta.
+type ReplyFunc func(ctx context.Context, c *Ctx, in Input) error
+
+// SetInputs liga as perguntas abertas. now pode ser nil (time.Now).
+func (d *Dispatcher) SetInputs(s InputStore, now func() time.Time) {
+	d.inputs = s
+	if now != nil {
+		d.now = now
+	}
+}
+
+// HandleReply registra o handler das respostas às perguntas de uma ação.
+func (d *Dispatcher) HandleReply(action string, h ReplyFunc) {
+	if _, dup := d.replies[action]; dup {
+		panic("telegram: resposta duplicada: " + action)
+	}
+	d.replies[action] = h
+}
+
+func (d *Dispatcher) ask(ctx context.Context, chatID int64, r Reply, in Input) error {
+	if d.inputs == nil {
+		return errors.New("telegram: perguntas abertas não configuradas (SetInputs)")
+	}
+	if _, ok := d.replies[in.Action]; !ok {
+		return fmt.Errorf("telegram: ação sem handler de resposta: %s", in.Action)
+	}
+	now := d.now()
+	if err := d.inputs.DeletePendingInputsByAction(ctx, sqlcgen.DeletePendingInputsByActionParams{
+		ChatID: chatID, Action: in.Action, ExpiresAt: now,
+	}); err != nil {
+		return fmt.Errorf("telegram: limpando perguntas: %w", err)
+	}
+	r.ForceReply, r.Buttons = true, nil
+	msgID, err := d.client.Send(ctx, chatID, r)
+	if err != nil {
+		return err
+	}
+	return d.inputs.CreatePendingInput(ctx, sqlcgen.CreatePendingInputParams{
+		ChatID: chatID, MessageID: int64(msgID), Action: in.Action, TargetID: in.TargetID,
+		Payload: in.Payload, ExpiresAt: now.Add(InputTTL),
+	})
+}
+
+// replyRoute devolve o handler de uma resposta a pergunta aberta; h=nil se não é o caso
+// (comando, botão, texto solto, resposta a outra mensagem ou ação desconhecida).
+func (d *Dispatcher) replyRoute(ctx context.Context, req *Request) (string, HandlerFunc, error) {
+	if d.inputs == nil || req.IsCallback() || req.Command != "" || req.ReplyToMessageID == 0 {
+		return "", nil, nil
+	}
+	key := sqlcgen.GetPendingInputParams{ChatID: req.ChatID, MessageID: int64(req.ReplyToMessageID)}
+	p, err := d.inputs.GetPendingInput(ctx, key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	del := func(ctx context.Context) error {
+		return d.inputs.DeletePendingInput(ctx, sqlcgen.DeletePendingInputParams(key))
+	}
+	h, ok := d.replies[p.Action]
+	if !ok {
+		return "", nil, del(ctx)
+	}
+	if d.now().After(p.ExpiresAt) {
+		return "resposta:expirada", func(ctx context.Context, c *Ctx) error {
+			if err := del(ctx); err != nil {
+				return err
+			}
+			return c.Reply(ctx, Reply{Text: MsgInputExpired})
+		}, nil
+	}
+	in := Input{Action: p.Action, TargetID: p.TargetID, Payload: p.Payload}
+	return "resposta:" + p.Action, func(ctx context.Context, c *Ctx) error {
+		err := h(ctx, c, in)
+		var ue *UserError
+		if errors.As(err, &ue) {
+			// resposta inválida: mostra o erro já como uma nova pergunta, para responder de novo
+			if err := del(ctx); err != nil {
+				return err
+			}
+			return c.Ask(ctx, Reply{Text: ue.Msg + "\n\n↩️ Responda a esta mensagem para tentar de novo."}, in)
+		}
+		if err != nil {
+			return err
+		}
+		return del(ctx)
+	}, nil
 }

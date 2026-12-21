@@ -94,6 +94,7 @@ vezes, a confirmação e a correção funcionam por botões, e o custo aparece n
 **Objetivo:** organizar as próprias categorias e contas, usar cartão de crédito com fatura e
 parcelas, e corrigir qualquer lançamento.
 - ✅ Plano e ADRs 0009/0010 aprovados em 2026-12-21
+- ✅ `feat/f4-respostas` ([0013](changes/0013-fase-4-respostas.md))
 
 | Branch | Entrega |
 |---|---|

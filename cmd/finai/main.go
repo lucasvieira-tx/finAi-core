@@ -97,6 +97,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	}
 
 	dispatcher := telegram.NewDispatcher(cfg.TelegramAllowedUserID, store.Queries, log)
+	dispatcher.SetInputs(store.Queries, nil)
 	aiClient := ai.New(ai.Config{
 		Enabled:            cfg.AIEnabled(),
 		APIKey:             cfg.OpenAIAPIKey,
