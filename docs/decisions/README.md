@@ -17,3 +17,5 @@ Decisões estruturais **só passam a Aceita com aprovação do dono do projeto.*
 | 0008 | Uso da OpenAI: structured outputs, validação, regras aprendidas, teto de custo | Aceita |
 | 0009 | Entradas em duas etapas por resposta à mensagem do bot (`pending_inputs`) | Aceita |
 | 0010 | Contas, cartão de crédito, faturas e parcelas | Aceita |
+| 0011 | Áudio e foto de comprovante com a IA (transcrição, imagem, limites, custo) | Proposta |
+| 0012 | Comprovantes guardados no PostgreSQL (`attachments`) | Proposta |
