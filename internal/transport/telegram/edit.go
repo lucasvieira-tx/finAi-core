@@ -69,11 +69,11 @@ func (h *editHandlers) callback(ctx context.Context, c *Ctx) error {
 		return Userf(MsgStaleButton)
 	}
 	if parts[0] == edPick {
-		page, err := strconv.Atoi(parts[1])
-		if err != nil || page < 0 {
+		q, ok := h.parseStmtQuery(c, strings.TrimPrefix(c.CallbackData, edData(edPick, "")))
+		if !ok {
 			return Userf(MsgStaleButton)
 		}
-		return h.pick(ctx, c, page)
+		return h.pick(ctx, c, q)
 	}
 	id, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {
@@ -357,8 +357,8 @@ func (h *editHandlers) pickAccount(ctx context.Context, c *Ctx, v app.TxView, sc
 }
 
 // pick mostra a página do extrato com um botão por lançamento (o número da linha).
-func (h *editHandlers) pick(ctx context.Context, c *Ctx, page int) error {
-	r, txs, err := h.statementView(ctx, page)
+func (h *editHandlers) pick(ctx context.Context, c *Ctx, q stmtQuery) error {
+	r, txs, err := h.statementView(ctx, q)
 	if err != nil {
 		return err
 	}
@@ -373,7 +373,7 @@ func (h *editHandlers) pick(ctx context.Context, c *Ctx, page int) error {
 	for i := 0; i < len(btns); i += 5 {
 		rows = append(rows, btns[i:min(i+5, len(btns))])
 	}
-	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: "extrato:" + strconv.Itoa(page)}})
+	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: "extrato:" + strconv.Itoa(q.page) + q.suffix()}})
 	r.Text += "\n\nQual lançamento você quer editar ou excluir?"
 	r.Buttons = rows
 	return c.Edit(ctx, r)

@@ -115,6 +115,11 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 - `internal/app/cards.go` — parcelas (`installment_group_id`; centavos da sobra na 1ª; updates de
   confirmar/cancelar/excluir agem no grupo), `Account.BillFor` (fechamento inclusivo), `Bills`,
   `PayBill` (transferência). Parcelas futuras ficam fora do extrato/saldo até a data
+- `internal/app/period.go` e `query.go` (ADR 0013) — `ParsePeriod("mês passado", now, loc)` →
+  `Period{From, To}` (meia-noite no fuso, `To` exclusivo e cortado em amanhã, até 2 anos);
+  `Label` e `Previous`. `Ledger.ParseFilter(kind, "[período] [#cat] [@conta] [texto]")` →
+  `Filter`; `Sum`, `ByCategory` (raiz; subcategoria se filtrou categoria), `Summarize`, `Find`.
+  Só confirmados já ocorridos; texto vai como parâmetro `LIKE` escapado (`queries/reports.sql`)
 - `internal/app/edit.go` — `Edit(id, following, Change{…})` e `DeleteConfirmed`: só confirmados;
   `following` = esta parcela e as próximas; data desloca mantendo a hora; categoria ensina regra.
   Botões do confirmado: `doneButtons(v)` (↩️ Desfazer + ✏️ Editar, prefixo `ed:`; + 📎 se houver comprovante)
@@ -139,6 +144,8 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `c.Media` (tipo, tamanho, duração), `c.Caption` e `c.Download(ctx, maxBytes)`. O link de
   download contém o token: nunca logue URL nem erro bruto da biblioteca.
   `c.SendPhoto(ctx, telegram.Photo{FileID | Data+MIME, Caption})` devolve o file_id novo.
+  Filtro em botão: `d.encodeFilter(f)` (`k~aammdd~aammdd~cat~conta~texto`, ou `@n` em memória
+  se não couber) e `decodeFilter`; o extrato filtrado usa `extrato:<pág>:<filtro>`.
   O 📎 é `anx:<id>` (`attachment.go`): reenvia pelo file_id e, se falhar, pelos bytes
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
