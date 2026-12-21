@@ -14,7 +14,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 ## Estado atual
 
 - **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
-- Até a Fase 1 não existe código Go, só documentação.
+- Fase 1 em andamento: esqueleto Go pronto (config, logger, `/healthz`).
 
 ## Onde está cada coisa
 
@@ -57,4 +57,20 @@ Bibliotecas definidas em `docs/decisions/0004-bibliotecas.md`.
 
 ## Comandos
 
-_(A partir da Fase 1, documente aqui: build, test, lint, migrations, rodar local.)_
+Requer Go 1.27+ e golangci-lint v2 compilado com Go ≥ 1.27.
+
+```bash
+make help     # lista tudo
+make build    # bin/finai
+make run      # roda local (lê .env)
+make test     # testes com -race
+make lint     # golangci-lint
+```
+
+## Estrutura do código
+
+- `cmd/finai/` — entrypoint (só a montagem das dependências)
+- `internal/config` — variáveis de ambiente (adicione campos novos aqui + `.env.example`)
+- `internal/logger` — slog JSON com mascaramento (nomes de campo sensíveis em `sensitiveKeys`)
+- `internal/httpserver` — `net/http`; dependências entram no `/healthz` via `HealthChecker`
+- `internal/version` — versão via ldflags (fonte: arquivo `VERSION`)

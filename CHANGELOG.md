@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+### Adicionado
+- Esqueleto do app em Go 1.27: entrypoint `cmd/finai`, config por env com validação,
+  logger JSON com mascaramento de segredos, `GET /healthz`, encerramento limpo
+  ([0002](docs/changes/0002-fase-1-estrutura-go.md))
+- `Makefile`, `.golangci.yml` (golangci-lint v2) e `.env.example`
 
 ## [0.1.0] - 2026-12-21 — Fase 0: Documentação
 ### Adicionado
