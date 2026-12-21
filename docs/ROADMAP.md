@@ -6,8 +6,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | Fase | Status | Versão |
 |---|---|---|
 | 0 — Documentação e decisões | ✅ | v0.1.0 |
-| 1 — Fundação | ✅ (em revisão nos PRs) | v0.2.0 |
-| 2 — Bot Telegram + deploy | ⏸️ (plano a apresentar) | v0.3.0 |
+| 1 — Fundação | ✅ | v0.2.0 |
+| 2 — Bot Telegram + deploy | 🟨 | v0.3.0 |
 | 3 — IA no texto | ⬜ | v0.4.0 |
 | 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
@@ -32,12 +32,28 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 
 ## Fase 2 — Bot Telegram + deploy
 **Objetivo:** primeiro uso real, ainda sem IA.
-- Bot com whitelist do usuário, `/start`, `/ajuda`
-- `/gasto <valor> <descrição>`, `/receita ...`, `/saldo`, `/extrato`, `/desfazer`
-- Categorias padrão (seed) e conta padrão
-- Idempotência de updates
-- Deploy na VPS (guia + compose de produção)
-- **Aprovação necessária:** webhook (precisa de domínio/HTTPS) ou long polling
+- ✅ Plano e ADRs 0006/0007 aprovados em 2026-12-21
+
+| Branch | Entrega |
+|---|---|
+| `docs/f2-plano` | ADRs 0006/0007, este plano, ajustes no WORKFLOW (tags, PRs empilhados) |
+| `feat/f2-telegram-bot` | Conexão com o bot (long polling), whitelist do `TELEGRAM_ALLOWED_USER_ID`, idempotência por `update_id`, `/start`, `/ajuda`, recuperação de pânico nos handlers |
+| `feat/f2-comandos-lancamento` | `internal/domain/money` (parse/format BRL: `45`, `45,90`, `1.234,56`, `R$ 10`); `/gasto` e `/receita` com `#categoria` opcional; `/saldo`; `/extrato` (paginado com botões); `/desfazer` |
+| `chore/f2-deploy-vps` | Publicação da imagem no GHCR ao criar tag; `deploy/docker-compose.prod.yml`; `deploy/README.md` (guia da VPS) |
+
+**Exemplos de uso ao final da fase:**
+```
+/gasto 45,90 ifood #delivery   → 💸 R$ 45,90 · Delivery · Carteira · hoje
+/receita 5000 salário #salario → 💰 R$ 5.000,00 · Salário
+/saldo                         → Carteira: R$ 4.954,10
+/extrato                       → últimos 10 lançamentos  [◀️] [▶️]
+/desfazer                      → remove o último lançamento (com confirmação)
+```
+Sem `#categoria`, o lançamento vai para "Outros". A sugestão automática chega na Fase 3 com a IA.
+Lançamentos por comando já entram **confirmados** (você digitou os dados; não há sugestão da IA).
+
+**Pronto quando:** o bot responde no seu Telegram, rodando na VPS, e os lançamentos aparecem no
+`/saldo` e no `/extrato`.
 
 ## Fase 3 — IA no texto
 - Cliente OpenAI com structured outputs, extração de transação de texto livre

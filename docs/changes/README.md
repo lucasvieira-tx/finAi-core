@@ -11,3 +11,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0002 | [Estrutura base do app em Go](0002-fase-1-estrutura-go.md) | 1 | 0.2.0 | `chore/f1-estrutura-go` |
 | 0003 | [PostgreSQL, migrations e Docker](0003-fase-1-postgres-migrations.md) | 1 | 0.2.0 | `chore/f1-postgres-migrations` |
 | 0004 | [Integração contínua (GitHub Actions)](0004-fase-1-ci.md) | 1 | 0.2.0 | `chore/f1-ci` |
+| 0005 | [Plano da Fase 2 e ajustes de fluxo](0005-fase-2-plano.md) | 2 | 0.3.0 | `docs/f2-plano` |
