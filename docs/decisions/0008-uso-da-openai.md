@@ -1,8 +1,8 @@
 # 0008 — Como a IA (OpenAI) é usada
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 A Fase 3 introduz a IA para transformar texto livre ("gastei 45,90 no ifood ontem") em um

@@ -8,7 +8,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 0 — Documentação e decisões | ✅ | v0.1.0 |
 | 1 — Fundação | ✅ | v0.2.0 |
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
-| 3 — IA no texto | ⏸️ (plano e ADR 0008 aguardando aprovação) | v0.4.0 |
+| 3 — IA no texto | 🟨 | v0.4.0 |
 | 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
@@ -57,7 +57,7 @@ Lançamentos por comando já entram **confirmados** (você digitou os dados; nã
 
 ## Fase 3 — IA no texto
 **Objetivo:** mandar "gastei 45,90 no ifood ontem" e confirmar com um toque.
-- **Aprovação necessária:** ADR 0008 (como a OpenAI é usada)
+- ✅ Plano e ADR 0008 aprovados em 2026-12-21
 
 | Branch | Entrega |
 |---|---|

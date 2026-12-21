@@ -7,7 +7,7 @@
 - **ADRs relacionadas:** 0004, 0008
 
 ## O que mudou
-- ADR 0008 (como a OpenAI é usada), como *Proposta*
+- ADR 0008 (como a OpenAI é usada), aprovada pelo dono em 2026-12-21
 - Plano detalhado da Fase 3 no `docs/ROADMAP.md`
 
 ## Por quê
