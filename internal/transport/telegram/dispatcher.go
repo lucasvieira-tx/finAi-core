@@ -63,7 +63,8 @@ type Dispatcher struct {
 	commands  map[string]Command
 	callbacks map[string]HandlerFunc // por prefixo de CallbackData ("extrato" em "extrato:2")
 	text      HandlerFunc            // texto que não é comando
-	textHint  string                 // dica do texto livre no /start e /ajuda (HTML)
+	media     map[MediaKind]HandlerFunc
+	textHint  string // dica do texto livre no /start e /ajuda (HTML)
 
 	inputs  InputStore           // perguntas abertas (ADR 0009); nil = desligado
 	replies map[string]ReplyFunc // por ação da pergunta
@@ -79,6 +80,7 @@ func NewDispatcher(allowedUserID int64, marker UpdateMarker, log *slog.Logger) *
 		log:           log,
 		commands:      map[string]Command{},
 		callbacks:     map[string]HandlerFunc{},
+		media:         map[MediaKind]HandlerFunc{},
 		replies:       map[string]ReplyFunc{},
 		now:           time.Now,
 	}
@@ -187,6 +189,9 @@ func (d *Dispatcher) route(req *Request) (string, HandlerFunc) {
 		return "callback:desconhecido", func(ctx context.Context, c *Ctx) error {
 			return c.Answer(ctx, "Este botão não está mais disponível.")
 		}
+	}
+	if req.Media != nil {
+		return d.mediaRoute(req)
 	}
 	if req.Command != "" {
 		if cmd, ok := d.commands[req.Command]; ok {
@@ -319,7 +324,7 @@ func (d *Dispatcher) ask(ctx context.Context, chatID int64, r Reply, in Input) e
 // replyRoute devolve o handler de uma resposta a pergunta aberta; h=nil se não é o caso
 // (comando, botão, texto solto, resposta a outra mensagem ou ação desconhecida).
 func (d *Dispatcher) replyRoute(ctx context.Context, req *Request) (string, HandlerFunc, error) {
-	if d.inputs == nil || req.IsCallback() || req.Command != "" || req.ReplyToMessageID == 0 {
+	if d.inputs == nil || req.IsCallback() || req.Command != "" || req.Media != nil || req.ReplyToMessageID == 0 {
 		return "", nil, nil
 	}
 	key := sqlcgen.GetPendingInputParams{ChatID: req.ChatID, MessageID: int64(req.ReplyToMessageID)}

@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -30,10 +31,15 @@ type Client interface {
 	Send(ctx context.Context, chatID int64, r Reply) (messageID int, err error)
 	Edit(ctx context.Context, chatID int64, messageID int, r Reply) error
 	AnswerCallback(ctx context.Context, callbackID, text string) error
+	ChatAction(ctx context.Context, chatID int64, action string) error
+	Download(ctx context.Context, fileID string, maxBytes int64) ([]byte, error)
 }
 
-// botClient implementa Client sobre a biblioteca go-telegram/bot.
-type botClient struct{ b *bot.Bot }
+// botClient implementa Client sobre a biblioteca go-telegram/bot. http baixa os arquivos.
+type botClient struct {
+	b    *bot.Bot
+	http *http.Client
+}
 
 func (c botClient) Send(ctx context.Context, chatID int64, r Reply) (int, error) {
 	markup := keyboard(r.Buttons)

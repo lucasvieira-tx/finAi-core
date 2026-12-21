@@ -8,6 +8,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 ### Adicionado
 - ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL), aceitas, e plano da
   Fase 5 ([0018](docs/changes/0018-fase-5-plano.md))
+- O bot recebe voz, áudio, foto e imagem como arquivo (download com limite de tamanho, sem logar
+  a URL) e a tabela `attachments` para os comprovantes (migration `00006`)
+  ([0019](docs/changes/0019-fase-5-arquivos.md))
 
 ## [0.5.0] - 2026-12-21 — Fase 4: categorias, contas e edição
 Migration nova `00005` (`pending_inputs`). Rollback para 0.4.0 é seguro: a tabela nova fica sem

@@ -123,7 +123,10 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   Teste com o `fakeClient` (unidade) ou com o `fakeTelegram` (ponta a ponta).
   Para pedir um texto depois de um botão (ADR 0009): `c.Ask(ctx, Reply{Text, Placeholder},
   telegram.Input{Action, TargetID})` + `d.HandleReply(action, fn)`; só a resposta à pergunta
-  chega em `fn`; `Userf` no `fn` reenvia a pergunta com o erro
+  chega em `fn`; `Userf` no `fn` reenvia a pergunta com o erro.
+  Arquivos (ADR 0011): `d.HandleMedia(telegram.MediaVoice|MediaPhoto|…, h)`; em `h`,
+  `c.Media` (tipo, tamanho, duração), `c.Caption` e `c.Download(ctx, maxBytes)`. O link de
+  download contém o token: nunca logue URL nem erro bruto da biblioteca
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

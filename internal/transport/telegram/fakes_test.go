@@ -20,9 +20,40 @@ type sent struct {
 }
 
 type fakeClient struct {
-	mu  sync.Mutex
-	out []sent
-	err error
+	mu      sync.Mutex
+	out     []sent
+	err     error
+	files   map[string][]byte // file_id → bytes para o Download
+	actions []string          // ChatAction recebidas (não entram em out)
+}
+
+func (f *fakeClient) ChatAction(_ context.Context, _ int64, action string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.actions = append(f.actions, action)
+	return nil
+}
+
+func (f *fakeClient) Download(_ context.Context, fileID string, maxBytes int64) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	data, ok := f.files[fileID]
+	if !ok {
+		return nil, ErrDownload
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, ErrFileTooLarge
+	}
+	return data, nil
+}
+
+func (f *fakeClient) addFile(id string, data []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.files == nil {
+		f.files = map[string][]byte{}
+	}
+	f.files[id] = data
 }
 
 func (f *fakeClient) Send(_ context.Context, chatID int64, r Reply) (int, error) {

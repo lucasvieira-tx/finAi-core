@@ -36,6 +36,20 @@ type AiCall struct {
 	CreatedAt    time.Time
 }
 
+type Attachment struct {
+	ID                   int64
+	TransactionID        int64
+	Kind                 string
+	Mime                 string
+	SizeBytes            int32
+	Sha256               string
+	TelegramFileID       string
+	TelegramFileUniqueID string
+	Data                 []byte
+	CreatedAt            time.Time
+	DeletedAt            *time.Time
+}
+
 type Category struct {
 	ID         int64
 	Name       string
