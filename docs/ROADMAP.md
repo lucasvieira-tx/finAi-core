@@ -12,7 +12,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
 | 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
-| 7 — Orçamentos e recorrências | 🟨 (plano aguardando aprovação) | v0.8.0 |
+| 7 — Orçamentos e recorrências | 🟨 | v0.8.0 |
 | 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
 
 ---
@@ -241,7 +241,7 @@ Bot:  (documento finai-2026.pdf)
 ## Fase 7 — Orçamentos e recorrências
 **Objetivo:** o bot passa a falar sozinho na hora certa: avisa quando um orçamento aperta,
 lembra das contas fixas no dia e manda o resumo da semana e do mês.
-- ⬜ Plano e ADR 0015 (orçamentos, recorrências e agendador), **aguardando aprovação**
+- ✅ Plano e ADR 0015 (orçamentos, recorrências e agendador) aprovados em 2026-12-21
 
 | Branch | Entrega |
 |---|---|

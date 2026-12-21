@@ -1,8 +1,8 @@
 # 0015 — Orçamentos, recorrências e agendador
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 A Fase 7 cobre o PRD RF-08 (orçamentos), RF-09 (recorrências) e a parte automática do RF-10
@@ -48,8 +48,8 @@ Falta decidir:
   ser um job do agendador.
 - **Por que não o `robfig/cron`:** ele dispara no horário, mas não sabe o que já rodou nem
   recupera o que ficou para trás com o processo parado. Essa parte teria de ser escrita de
-  qualquer jeito. Com a tabela, um ticker basta e não entra dependência nova. Se esta ADR for
-  aceita, a linha "Scheduler" da ADR 0004 passa a apontar para cá.
+  qualquer jeito. Com a tabela, um ticker basta e não entra dependência nova. A linha "Scheduler" da ADR
+  0004 aponta para cá.
 - **Mensagens sem pergunta:** o bot envia para o chat do `TELEGRAM_ALLOWED_USER_ID` (num chat
   privado, o id do chat é o id do usuário). Nada é enviado para outro chat.
 

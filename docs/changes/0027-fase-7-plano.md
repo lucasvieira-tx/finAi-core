@@ -7,7 +7,8 @@
 - **ADRs relacionadas:** 0004, 0015
 
 ## O que mudou
-- ADR 0015 (orçamentos, recorrências e agendador próprio), como **Proposta**
+- ADR 0015 (orçamentos, recorrências e agendador próprio), aprovada pelo dono em 2026-12-21
+- ADR 0004: a linha "Scheduler" aponta para a 0015 (sai o `robfig/cron`)
 - Plano detalhado da Fase 7 no `docs/ROADMAP.md`
 - Fase 6 marcada como concluída (v0.7.0 publicada)
 
@@ -26,4 +27,4 @@ Nenhuma ainda. A ADR propõe `SCHEDULER_ENABLED`, `RECURRING_AT`, `WEEKLY_SUMMAR
 `WEEKLY_SUMMARY_AT`, `MONTHLY_SUMMARY_ENABLED` e `MONTHLY_SUMMARY_AT`, todas opcionais.
 
 ## Impactos e limitações
-Nada da Fase 7 é implementado antes da aprovação.
+A implementação segue nos branches `feat/f7-*`, um por escopo.
