@@ -48,6 +48,10 @@ type Ledger interface {
 	DeleteConfirmed(ctx context.Context, id int64, following bool) error
 	Attachment(ctx context.Context, txID int64) (app.Attachment, error)
 	SetAttachmentFileID(ctx context.Context, id int64, fileID string) error
+
+	ParseFilter(ctx context.Context, kind app.Kind, args string) (app.Filter, error)
+	Summarize(ctx context.Context, f app.Filter) (app.Summary, error)
+	Find(ctx context.Context, f app.Filter, page, size int) ([]app.TxView, bool, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -75,7 +79,9 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	d.HandleCommand(Command{Name: "gasto", Description: "Registra uma despesa", Usage: usageExpense, Handler: h.add(app.KindExpense, usageExpense)})
 	d.HandleCommand(Command{Name: "receita", Description: "Registra uma receita", Usage: usageIncome, Handler: h.add(app.KindIncome, usageIncome)})
 	d.HandleCommand(Command{Name: "saldo", Description: "Mostra o saldo das contas", Handler: h.balance})
-	d.HandleCommand(Command{Name: "extrato", Description: "Últimos lançamentos", Handler: h.statement})
+	d.HandleCommand(Command{Name: "extrato", Description: "Lançamentos (com período e filtros)", Usage: usageStmt, Handler: h.statement})
+	d.HandleCommand(Command{Name: "gastos", Description: "Total de gastos por categoria", Usage: usageExpenses, Handler: h.summary(app.KindExpense)})
+	d.HandleCommand(Command{Name: "receitas", Description: "Total de receitas por categoria", Usage: usageIncomes, Handler: h.summary(app.KindIncome)})
 	d.HandleCommand(Command{Name: "desfazer", Description: "Desfaz o último lançamento", Handler: h.undoPrompt})
 	registerCategories(d, l)
 	registerAccounts(d, l, h)
@@ -252,8 +258,50 @@ func (h *ledgerHandlers) balance(ctx context.Context, c *Ctx) error {
 
 // ---- /extrato ----
 
+// stmtQuery é o extrato de uma página: sem filtro (os últimos lançamentos) ou filtrado, com o
+// filtro codificado (enc) para os botões.
+type stmtQuery struct {
+	page int
+	f    *app.Filter
+	enc  string
+}
+
+// suffix é o que vai depois da página nos botões: "" ou ":<filtro>".
+func (q stmtQuery) suffix() string {
+	if q.f == nil {
+		return ""
+	}
+	return ":" + q.enc
+}
+
+// parseStmtQuery lê "<página>[:<filtro>]" de um botão.
+func (h *ledgerHandlers) parseStmtQuery(c *Ctx, s string) (stmtQuery, bool) {
+	pg, enc, hasFilter := strings.Cut(s, ":")
+	page, err := strconv.Atoi(pg)
+	if err != nil || page < 0 {
+		page = 0
+	}
+	q := stmtQuery{page: page}
+	if hasFilter {
+		f, ok := c.d.decodeFilter(enc, h.loc)
+		if !ok {
+			return q, false
+		}
+		q.f, q.enc = &f, enc
+	}
+	return q, true
+}
+
 func (h *ledgerHandlers) statement(ctx context.Context, c *Ctx) error {
-	r, err := h.statementReply(ctx, 0)
+	q := stmtQuery{}
+	if c.Args != "" {
+		f, err := h.l.ParseFilter(ctx, "", c.Args)
+		if err != nil {
+			return queryError(err)
+		}
+		q.f, q.enc = &f, c.d.encodeFilter(f)
+	}
+	r, _, err := h.statementView(ctx, q)
 	if err != nil {
 		return err
 	}
@@ -261,34 +309,47 @@ func (h *ledgerHandlers) statement(ctx context.Context, c *Ctx) error {
 }
 
 func (h *ledgerHandlers) statementPage(ctx context.Context, c *Ctx) error {
-	page, err := strconv.Atoi(strings.TrimPrefix(c.CallbackData, "extrato:"))
-	if err != nil || page < 0 {
-		page = 0
+	q, ok := h.parseStmtQuery(c, strings.TrimPrefix(c.CallbackData, "extrato:"))
+	if !ok {
+		return Userf(MsgStaleButton)
 	}
-	r, err := h.statementReply(ctx, page)
+	r, _, err := h.statementView(ctx, q)
 	if err != nil {
 		return err
 	}
 	return c.Edit(ctx, r)
 }
 
-func (h *ledgerHandlers) statementReply(ctx context.Context, page int) (Reply, error) {
-	r, _, err := h.statementView(ctx, page)
-	return r, err
-}
-
 // statementView monta a página do extrato (linhas numeradas) e devolve os lançamentos dela.
-func (h *ledgerHandlers) statementView(ctx context.Context, page int) (Reply, []app.TxView, error) {
-	txs, more, err := h.l.Statement(ctx, page, StatementPageSize)
+func (h *ledgerHandlers) statementView(ctx context.Context, q stmtQuery) (Reply, []app.TxView, error) {
+	page := q.page
+	var txs []app.TxView
+	var more bool
+	var err error
+	if q.f == nil {
+		txs, more, err = h.l.Statement(ctx, page, StatementPageSize)
+	} else {
+		txs, more, err = h.l.Find(ctx, *q.f, page, StatementPageSize)
+	}
 	if err != nil {
 		return Reply{}, nil, err
 	}
+	var b strings.Builder
+	b.WriteString("<b>Extrato</b>")
+	if q.f != nil {
+		b.WriteString(" · " + html.EscapeString(q.f.Period.Label(h.now(), h.loc)))
+		if fl := filterLine(*q.f); fl != "" {
+			b.WriteString(" · " + fl)
+		}
+	}
 	if len(txs) == 0 && page == 0 {
+		if q.f != nil {
+			b.WriteString("\n\nNenhum lançamento com esses filtros.")
+			return Reply{Text: b.String()}, nil, nil
+		}
 		return Reply{Text: "Nenhum lançamento ainda. Use /gasto ou /receita."}, nil, nil
 	}
-
-	var b strings.Builder
-	fmt.Fprintf(&b, "<b>Extrato</b> · página %d\n\n", page+1)
+	fmt.Fprintf(&b, " · página %d\n\n", page+1)
 	if len(txs) == 0 {
 		b.WriteString("Não há lançamentos mais antigos.")
 	}
@@ -309,17 +370,17 @@ func (h *ledgerHandlers) statementView(ctx context.Context, page int) (Reply, []
 
 	var row []Button
 	if page > 0 {
-		row = append(row, Button{Text: "◀️ Mais recentes", Data: "extrato:" + strconv.Itoa(page-1)})
+		row = append(row, Button{Text: "◀️ Mais recentes", Data: "extrato:" + strconv.Itoa(page-1) + q.suffix()})
 	}
 	if more {
-		row = append(row, Button{Text: "Mais antigos ▶️", Data: "extrato:" + strconv.Itoa(page+1)})
+		row = append(row, Button{Text: "Mais antigos ▶️", Data: "extrato:" + strconv.Itoa(page+1) + q.suffix()})
 	}
 	r := Reply{Text: strings.TrimRight(b.String(), "\n")}
 	if len(row) > 0 {
 		r.Buttons = [][]Button{row}
 	}
 	if len(txs) > 0 {
-		r.Buttons = append(r.Buttons, []Button{{Text: "✏️ Editar ou excluir", Data: edData(edPick, strconv.Itoa(page))}})
+		r.Buttons = append(r.Buttons, []Button{{Text: "✏️ Editar ou excluir", Data: edData(edPick, strconv.Itoa(page)) + q.suffix()}})
 	}
 	return r, txs, nil
 }

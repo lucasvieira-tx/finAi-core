@@ -29,3 +29,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0020 | [Lançamento por mensagem de voz](0020-fase-5-audio.md) | 5 | 0.6.0 | `feat/f5-audio` |
 | 0021 | [Lançamento pela foto do comprovante](0021-fase-5-foto.md) | 5 | 0.6.0 | `feat/f5-foto` |
 | 0022 | [Plano da Fase 6 (consultas e relatórios)](0022-fase-6-plano.md) | 6 | 0.7.0 | `docs/f6-plano` |
+| 0023 | [/gastos, /receitas e /extrato com período e filtros](0023-fase-6-consultas.md) | 6 | 0.7.0 | `feat/f6-consultas` |

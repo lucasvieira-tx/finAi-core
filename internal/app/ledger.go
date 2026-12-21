@@ -96,6 +96,7 @@ type LedgerStore interface {
 	EditConfirmedTransactions(ctx context.Context, arg sqlcgen.EditConfirmedTransactionsParams) (int64, error)
 	SoftDeleteConfirmedTransactions(ctx context.Context, arg sqlcgen.SoftDeleteConfirmedTransactionsParams) (int64, error)
 	AttachmentStore
+	QueryStore
 }
 
 // Ledger registra e consulta lançamentos.

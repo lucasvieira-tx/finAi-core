@@ -8,6 +8,12 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 ### Adicionado
 - ADRs 0013 (consultas, perguntas em linguagem natural, relatórios e exportação) e 0014 (gráficos
   e PDF), aceitas, e plano da Fase 6 ([0022](docs/changes/0022-fase-6-plano.md))
+- `/gastos` e `/receitas` com período e filtros (`#categoria`, `@conta`, texto): total, top 5
+  categorias e comparação com o período anterior ([0023](docs/changes/0023-fase-6-consultas.md))
+- `/extrato` aceita período e filtros (sem argumentos, continua igual), com paginação e
+  ✏️ Editar mantendo o filtro
+- Períodos em português: `hoje`, `ontem`, `semana`, `mês passado`, `dezembro`, `2026`, `30d`,
+  `01/12 a 15/12`
 
 ## [0.6.0] - 2026-12-21 — Fase 5: áudio e foto
 Migration nova `00006` (`attachments`). Rollback para 0.5.0 é seguro: a tabela nova fica sem uso

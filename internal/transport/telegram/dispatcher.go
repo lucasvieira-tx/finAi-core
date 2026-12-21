@@ -69,6 +69,7 @@ type Dispatcher struct {
 	inputs  InputStore           // perguntas abertas (ADR 0009); nil = desligado
 	replies map[string]ReplyFunc // por ação da pergunta
 	now     func() time.Time
+	filters filterCache // filtros de consulta que não cabem no botão (ADR 0013)
 }
 
 // NewDispatcher cria um Dispatcher. client pode ser definido depois com SetClient
