@@ -25,6 +25,11 @@ type Ledger interface {
 	Confirm(ctx context.Context, id int64) (app.TxView, error)
 	Cancel(ctx context.Context, id int64) error
 	SetCategory(ctx context.Context, id, categoryID int64) (app.TxView, error)
+
+	Category(ctx context.Context, id int64) (app.CategoryInfo, error)
+	CreateCategory(ctx context.Context, kind app.Kind, name string, parentID int64) (app.CategoryInfo, error)
+	RenameCategory(ctx context.Context, id int64, name string) (app.CategoryInfo, error)
+	ArchiveCategory(ctx context.Context, id int64) (int64, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -54,7 +59,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	d.HandleCommand(Command{Name: "saldo", Description: "Mostra o saldo das contas", Handler: h.balance})
 	d.HandleCommand(Command{Name: "extrato", Description: "Últimos lançamentos", Handler: h.statement})
 	d.HandleCommand(Command{Name: "desfazer", Description: "Desfaz o último lançamento", Handler: h.undoPrompt})
-	d.HandleCommand(Command{Name: "categorias", Description: "Lista as categorias e suas #tags", Handler: h.categories})
+	registerCategories(d, l)
 
 	d.HandleCallback("extrato", h.statementPage)
 	d.HandleCallback("desfazer", h.undo)
@@ -282,31 +287,6 @@ func (h *ledgerHandlers) undo(ctx context.Context, c *Ctx) error {
 		return err
 	}
 	return c.Answer(ctx, "Lançamento desfeito")
-}
-
-// ---- /categorias ----
-
-func (h *ledgerHandlers) categories(ctx context.Context, c *Ctx) error {
-	var b strings.Builder
-	b.WriteString("Use a #tag no fim do comando, ex.: <code>/gasto 30 uber #appdetransporte</code>\n")
-	for _, sec := range []struct {
-		title string
-		kind  app.Kind
-	}{{"💸 Despesas", app.KindExpense}, {"💰 Receitas", app.KindIncome}} {
-		cats, err := h.l.Categories(ctx, sec.kind)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(&b, "\n<b>%s</b>\n", sec.title)
-		for _, cat := range cats {
-			prefix := "• "
-			if cat.Parent != "" {
-				prefix = "    └ "
-			}
-			fmt.Fprintf(&b, "%s%s <code>#%s</code>\n", prefix, html.EscapeString(cat.Name), cat.Tag)
-		}
-	}
-	return c.Reply(ctx, Reply{Text: strings.TrimRight(b.String(), "\n")})
 }
 
 // ---- formatação ----

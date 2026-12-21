@@ -99,6 +99,8 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   respeita o teto mensal. Trate `ErrDisabled`/`ErrBudgetExceeded`/`ErrUnavailable`/`ErrRefused`/
   `ErrTruncated`/`ErrInvalidOutput` com mensagem amigável e saída pelos comandos. Custos em
   micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta
+- `internal/app/categories.go` — `CreateCategory`/`RenameCategory`/`ArchiveCategory`: nome ≤ 40,
+  #tag única por tipo (inclui subcategorias), 2 níveis, "Outros" protegida, arquivar leva as subs
 - `internal/app/freetext.go` — `FreeText.Interpret`: prompt + schema + validação de cada campo da
   IA → `Ledger.Add` com `Pending: true`. Categoria: `#tag` digitada → regra aprendida → sugestão da
   IA → Outros. Pendentes saem do saldo/extrato/`/desfazer`; `Confirm`/`Cancel`/`SetCategory`

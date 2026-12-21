@@ -9,6 +9,47 @@ import (
 	"context"
 )
 
+const archiveCategory = `-- name: ArchiveCategory :execrows
+UPDATE categories SET archived_at = now(), updated_at = now()
+WHERE (id = $1 OR parent_id = $1) AND archived_at IS NULL
+`
+
+// Arquiva a categoria e as subcategorias dela. Os lançamentos continuam apontando para elas.
+func (q *Queries) ArchiveCategory(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveCategory, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const createCategory = `-- name: CreateCategory :one
+INSERT INTO categories (name, kind, parent_id) VALUES ($1, $2, $3)
+RETURNING id, name, kind, parent_id, icon, archived_at, created_at, updated_at
+`
+
+type CreateCategoryParams struct {
+	Name     string
+	Kind     string
+	ParentID *int64
+}
+
+func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
+	row := q.db.QueryRow(ctx, createCategory, arg.Name, arg.Kind, arg.ParentID)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.ParentID,
+		&i.Icon,
+		&i.ArchivedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getCategory = `-- name: GetCategory :one
 SELECT id, name, kind, parent_id, icon, archived_at, created_at, updated_at FROM categories WHERE id = $1
 `
@@ -63,4 +104,22 @@ func (q *Queries) ListActiveCategories(ctx context.Context, kind string) ([]Cate
 		return nil, err
 	}
 	return items, nil
+}
+
+const renameCategory = `-- name: RenameCategory :execrows
+UPDATE categories SET name = $2, updated_at = now()
+WHERE id = $1 AND archived_at IS NULL
+`
+
+type RenameCategoryParams struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) RenameCategory(ctx context.Context, arg RenameCategoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameCategory, arg.ID, arg.Name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
