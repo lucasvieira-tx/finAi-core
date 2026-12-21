@@ -204,5 +204,6 @@ Veja `docs/ROADMAP.md`. Em resumo:
 
 ## 12. Questões em aberto
 
-- Destino da cópia externa do backup (outro storage? Google Drive? S3?) — decidir na Fase 8.
+- ~~Destino da cópia externa do backup~~ — decidido na ADR 0016: qualquer remote do rclone,
+  criptografado; recomendado o Cloudflare R2.
 - Domínio e HTTPS para o webhook na VPS (ou long polling para começar) — decidir na Fase 2.
