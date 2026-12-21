@@ -189,6 +189,7 @@ fora (relatório com gráficos, CSV e PDF).
   2026-12-21
 - ✅ `feat/f6-consultas` ([0023](changes/0023-fase-6-consultas.md))
 - ✅ `feat/f6-perguntas` ([0024](changes/0024-fase-6-perguntas.md))
+- ✅ `feat/f6-relatorio` ([0025](changes/0025-fase-6-relatorio.md))
 
 | Branch | Entrega |
 |---|---|

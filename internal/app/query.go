@@ -22,6 +22,8 @@ type QueryStore interface {
 	SumFiltered(ctx context.Context, arg sqlcgen.SumFilteredParams) (sqlcgen.SumFilteredRow, error)
 	SumFilteredByCategory(ctx context.Context, arg sqlcgen.SumFilteredByCategoryParams) ([]sqlcgen.SumFilteredByCategoryRow, error)
 	ListFilteredViews(ctx context.Context, arg sqlcgen.ListFilteredViewsParams) ([]sqlcgen.ListFilteredViewsRow, error)
+	SumByMonth(ctx context.Context, arg sqlcgen.SumByMonthParams) ([]sqlcgen.SumByMonthRow, error)
+	ListLargestExpenses(ctx context.Context, arg sqlcgen.ListLargestExpensesParams) ([]sqlcgen.ListLargestExpensesRow, error)
 }
 
 // Filter é uma consulta: período e filtros opcionais (zero = todos). Só confirmados e já

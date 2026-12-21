@@ -19,7 +19,27 @@ var (
 	ErrPeriodTooLong  = errors.New("período longo demais")
 	ErrPeriodFuture   = errors.New("período no futuro")
 	ErrPeriodReversed = errors.New("período com o fim antes do início")
+	ErrNotAMonth      = errors.New("o período não é um mês")
 )
+
+// ParseMonth lê um mês ("", "mes passado", "novembro", "11/2026"): ParsePeriod, mas só aceita
+// um mês inteiro (ou o atual até hoje).
+func ParseMonth(s string, now time.Time, loc *time.Location) (Period, error) {
+	p, err := ParsePeriod(s, now, loc)
+	if err != nil {
+		return Period{}, err
+	}
+	if !p.IsMonth(now, loc) {
+		return Period{}, ErrNotAMonth
+	}
+	return p, nil
+}
+
+// IsMonth indica se o período é um mês (inteiro, ou o atual até hoje).
+func (p Period) IsMonth(now time.Time, loc *time.Location) bool {
+	m := MonthPeriod(p.From, now, loc)
+	return p.From.Equal(m.From) && p.To.Equal(m.To)
+}
 
 // MonthsPT são os nomes dos meses.
 var MonthsPT = [...]string{"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",

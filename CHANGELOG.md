@@ -17,6 +17,12 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Perguntas em linguagem natural, por texto ou voz ("quanto gastei com uber esse mês?"): a IA
   traduz em filtros e o código responde com o resumo ou o extrato; a IA não vê os valores
   ([0024](docs/changes/0024-fase-6-perguntas.md))
+- `/relatorio [mês]`: receitas, despesas e saldo vs. o mês anterior, categorias com a variação,
+  3 maiores gastos, faturas que fecharam, gráfico de despesas por categoria e de receitas ×
+  despesas em 6 meses, e 3 a 5 insights da IA escritos só a partir de agregados (finalidade
+  `insights` no `/uso`); botão 📊 Relatório no `/gastos` do mês
+  ([0025](docs/changes/0025-fase-6-relatorio.md))
+- Dependência `gonum.org/v1/plot` v0.17.0 para os gráficos (ADR 0014)
 
 ## [0.6.0] - 2026-12-21 — Fase 5: áudio e foto
 Migration nova `00006` (`attachments`). Rollback para 0.5.0 é seguro: a tabela nova fica sem uso

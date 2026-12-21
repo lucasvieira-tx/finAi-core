@@ -119,6 +119,7 @@ func newLedgerBot(t *testing.T) *ledgerBot {
 	ft := app.NewFreeText(l, f, loc, nil)
 	ft.SetTranscriber(tr)
 	RegisterFreeText(d, l, ft, loc, nil)
+	RegisterReports(d, l, f)
 	RegisterBasic(d, "test")
 	return &ledgerBot{d: d, client: c, ai: f, tr: tr}
 }

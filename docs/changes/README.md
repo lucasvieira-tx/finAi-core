@@ -31,3 +31,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0022 | [Plano da Fase 6 (consultas e relatórios)](0022-fase-6-plano.md) | 6 | 0.7.0 | `docs/f6-plano` |
 | 0023 | [/gastos, /receitas e /extrato com período e filtros](0023-fase-6-consultas.md) | 6 | 0.7.0 | `feat/f6-consultas` |
 | 0024 | [Perguntas em linguagem natural](0024-fase-6-perguntas.md) | 6 | 0.7.0 | `feat/f6-perguntas` |
+| 0025 | [/relatorio do mês com gráficos e insights](0025-fase-6-relatorio.md) | 6 | 0.7.0 | `feat/f6-relatorio` |

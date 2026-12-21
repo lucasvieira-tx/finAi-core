@@ -130,6 +130,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	freeText := app.NewFreeText(ledger, aiClient, cfg.Location, nil)
 	freeText.SetTranscriber(aiClient)
 	telegram.RegisterFreeText(dispatcher, ledger, freeText, cfg.Location, nil)
+	telegram.RegisterReports(dispatcher, ledger, aiClient)
 	telegram.RegisterUsage(dispatcher, aiClient)
 	telegram.RegisterBasic(dispatcher, version.Version)
 
