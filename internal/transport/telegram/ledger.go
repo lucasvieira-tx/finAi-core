@@ -56,6 +56,14 @@ type Ledger interface {
 	SetBudget(ctx context.Context, tag string, cents int64) (app.BudgetStatus, error)
 	Budgets(ctx context.Context, p app.Period) ([]app.BudgetStatus, error)
 	BudgetAlerts(ctx context.Context, id int64) ([]app.BudgetAlert, error)
+
+	CreateRecurrence(ctx context.Context, in app.NewRecurrence) (app.Recurrence, error)
+	Recurrences(ctx context.Context) ([]app.Recurrence, error)
+	Recurrence(ctx context.Context, id int64) (app.Recurrence, error)
+	PauseRecurrence(ctx context.Context, id int64) (app.Recurrence, error)
+	ResumeRecurrence(ctx context.Context, id int64) (app.Recurrence, error)
+	DeleteRecurrence(ctx context.Context, id int64) error
+	RunRecurrences(ctx context.Context) ([]app.RecurringRun, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -92,6 +100,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	registerCards(d, l, h)
 	registerEdit(d, h)
 	registerBudgets(d, h)
+	registerRecurrences(d, h)
 
 	d.HandleCallback("extrato", h.statementPage)
 	d.HandleCallback("desfazer", h.undo)

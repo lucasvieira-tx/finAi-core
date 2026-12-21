@@ -30,10 +30,11 @@ type Source string
 
 // Origens de lançamento.
 const (
-	SourceCommand Source = "command" // /gasto ou /receita (entra confirmado)
-	SourceText    Source = "text"    // texto livre interpretado pela IA (entra pendente)
-	SourceAudio   Source = "audio"   // mensagem de voz transcrita (entra pendente)
-	SourcePhoto   Source = "photo"   // foto de comprovante (entra pendente)
+	SourceCommand   Source = "command"   // /gasto ou /receita (entra confirmado)
+	SourceText      Source = "text"      // texto livre interpretado pela IA (entra pendente)
+	SourceAudio     Source = "audio"     // mensagem de voz transcrita (entra pendente)
+	SourcePhoto     Source = "photo"     // foto de comprovante (entra pendente)
+	SourceRecurring Source = "recurring" // gerado por uma recorrência (entra pendente)
 )
 
 // Status de um lançamento.
@@ -98,6 +99,7 @@ type LedgerStore interface {
 	AttachmentStore
 	QueryStore
 	BudgetStore
+	RecurrenceStore
 }
 
 // Ledger registra e consulta lançamentos.

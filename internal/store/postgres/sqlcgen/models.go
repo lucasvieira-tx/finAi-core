@@ -108,6 +108,22 @@ type ProcessedUpdate struct {
 	ProcessedAt time.Time
 }
 
+type Recurrence struct {
+	ID          int64
+	Kind        string
+	AmountCents int64
+	Description string
+	CategoryID  int64
+	AccountID   int64
+	Frequency   string
+	Day         int16
+	Month       *int16
+	NextOn      pgtype.Date
+	PausedAt    *time.Time
+	CreatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
 type Transaction struct {
 	ID                 int64
 	Kind               string
@@ -125,4 +141,5 @@ type Transaction struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	DeletedAt          *time.Time
+	RecurrenceID       *int64
 }

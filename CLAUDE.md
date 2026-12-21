@@ -167,6 +167,12 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   (gasto = `Sum` do filtro; ritmo no mês atual a partir do dia 5), `BudgetAlerts(id)` depois de
   confirmar/editar: 80/100 uma vez por mês (`budget_alerts`). No bot, chame
   `h.sendBudgetAlerts(ctx, c, id)` em todo caminho que confirma ou edita uma despesa
+- `internal/app/recurrences.go` (ADR 0015 §3) — `Schedule{Freq, Day, Month}` com `OnOrAfter`
+  (31 → último dia) e `Label`; `ParseSchedule(texto)` acha a regra no fim ("todo dia 5", "toda
+  segunda", "todo ano 15/03"). `RunRecurrences` gera pendentes `source='recurring'` com
+  `recurrence_id`; `next_on` avança na mesma transação (`Store.RunRecurrence`, trava por
+  `next_on`), até `MaxCatchUp` ocorrências. No bot, `RecurringJob` manda o `pendingReply`, que
+  muda título e "Não desta vez" quando `v.Source == app.SourceRecurring`
 - `internal/scheduler` (ADR 0015) — `Scheduler.Add(scheduler.Job{Name, Due, Run})`; `Due(now)`
   devolve a chave do período (`Daily`/`Weekly`/`Monthly` no fuso) e o agendador grava em
   `job_runs` antes de rodar (uma vez por período, sobrevive a reinício). `Unclaimed` para jobs que

@@ -11,6 +11,7 @@ import (
 	"github.com/caarlos0/env/v11"
 
 	"github.com/lucasvieira-tx/finAi-core/internal/ai"
+	"github.com/lucasvieira-tx/finAi-core/internal/scheduler"
 )
 
 // Ambientes suportados.
@@ -69,6 +70,8 @@ type Config struct {
 
 	// SchedulerEnabled liga o agendador (ADR 0015): recorrências, resumos e limpezas.
 	SchedulerEnabled bool `env:"SCHEDULER_ENABLED" envDefault:"true"`
+	// RecurringAt é o horário (HH:MM, no fuso) em que as recorrências do dia viram pendentes.
+	RecurringAt scheduler.Clock `env:"RECURRING_AT" envDefault:"08:00"`
 
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`

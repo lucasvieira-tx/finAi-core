@@ -36,3 +36,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0027 | [Plano da Fase 7 (orçamentos e recorrências)](0027-fase-7-plano.md) | 7 | 0.8.0 | `docs/f7-plano` |
 | 0028 | [Agendador próprio](0028-fase-7-agendador.md) | 7 | 0.8.0 | `feat/f7-agendador` |
 | 0029 | [Orçamentos por categoria com alertas](0029-fase-7-orcamentos.md) | 7 | 0.8.0 | `feat/f7-orcamentos` |
+| 0030 | [Recorrências: contas fixas para confirmar no dia](0030-fase-7-recorrencias.md) | 7 | 0.8.0 | `feat/f7-recorrencias` |

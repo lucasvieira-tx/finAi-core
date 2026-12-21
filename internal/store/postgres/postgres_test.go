@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres"
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/pgtest"
@@ -219,5 +220,51 @@ func TestClaimJobRunOncePerPeriod(t *testing.T) {
 	}
 	if _, err := s.ClaimJobRun(ctx, sqlcgen.ClaimJobRunParams{Job: "", Period: "x"}); err == nil {
 		t.Error("job vazio deveria falhar")
+	}
+}
+
+func TestRunRecurrenceOnce(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	acc, err := s.GetDefaultAccount(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats, err := s.ListActiveCategories(ctx, "expense")
+	if err != nil || len(cats) == 0 {
+		t.Fatal(err)
+	}
+	date := func(y int, m time.Month, d int) pgtype.Date {
+		return pgtype.Date{Time: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), Valid: true}
+	}
+	id, err := s.CreateRecurrence(ctx, sqlcgen.CreateRecurrenceParams{Kind: "expense", AmountCents: 100, Description: "x",
+		CategoryID: cats[0].ID, AccountID: acc.ID, Frequency: "monthly", Day: 5, NextOn: date(2026, 12, 5)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateRecurrence(ctx, sqlcgen.CreateRecurrenceParams{Kind: "expense", AmountCents: 100, Description: "x",
+		CategoryID: cats[0].ID, AccountID: acc.ID, Frequency: "monthly", Day: 5, Month: new(int16), NextOn: date(2026, 12, 5)}); err == nil {
+		t.Error("mensal com mês deveria falhar na CHECK")
+	}
+	row := sqlcgen.CreateRecurringTransactionParams{Kind: "expense", AmountCents: 100, Description: "x",
+		OccurredAt: time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC), AccountID: acc.ID, CategoryID: &cats[0].ID, RecurrenceID: &id}
+	ids, ok, err := s.RunRecurrence(ctx, id, date(2026, 12, 5), date(2027, 1, 5), []sqlcgen.CreateRecurringTransactionParams{row})
+	if err != nil || !ok || len(ids) != 1 {
+		t.Fatalf("primeira: %v %v %v", ids, ok, err)
+	}
+	// a mesma data de partida de novo (outra verificação): nada
+	ids, ok, err = s.RunRecurrence(ctx, id, date(2026, 12, 5), date(2027, 1, 5), []sqlcgen.CreateRecurringTransactionParams{row})
+	if err != nil || ok || len(ids) != 0 {
+		t.Errorf("segunda: %v %v %v", ids, ok, err)
+	}
+	// falha ao criar o lançamento desfaz o avanço
+	bad := row
+	bad.AmountCents = -1
+	if _, _, err := s.RunRecurrence(ctx, id, date(2027, 1, 5), date(2027, 2, 5), []sqlcgen.CreateRecurringTransactionParams{bad}); err == nil {
+		t.Fatal("valor negativo deveria falhar")
+	}
+	rows, err := s.ListRecurrences(ctx, sqlcgen.ListRecurrencesParams{ID: &id})
+	if err != nil || len(rows) != 1 || !rows[0].NextOn.Time.Equal(date(2027, 1, 5).Time) {
+		t.Errorf("next_on depois da falha: %+v %v", rows, err)
 	}
 }

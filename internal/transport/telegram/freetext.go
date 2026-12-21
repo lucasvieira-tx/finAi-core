@@ -253,8 +253,12 @@ func (h *freeTextHandlers) pendingReply(ctx context.Context, v app.TxView) (Repl
 	if len(accs) > 1 {
 		row = append(row, Button{Text: "🏦 Conta", Data: cbData(actAcc, id)})
 	}
-	row = append(row, Button{Text: "❌ Cancelar", Data: cbData(actNo, id)})
-	return Reply{Text: "📝 <b>Confirma este lançamento?</b>\n" + h.card(v) + h.billHint(ctx, v), Buttons: grid2(row)}, nil
+	header, cancel := "📝 <b>Confirma este lançamento?</b>\n", "❌ Cancelar"
+	if v.Source == app.SourceRecurring {
+		header, cancel = h.recurringHeader(v), "❌ Não desta vez"
+	}
+	row = append(row, Button{Text: cancel, Data: cbData(actNo, id)})
+	return Reply{Text: header + h.card(v) + h.billHint(ctx, v), Buttons: grid2(row)}, nil
 }
 
 func (h *freeTextHandlers) editPending(ctx context.Context, c *Ctx, v app.TxView) error {
@@ -367,7 +371,11 @@ func (h *freeTextHandlers) cancel(ctx context.Context, c *Ctx, id int64) error {
 	if err := h.l.Cancel(ctx, id); err != nil {
 		return pendingError(err)
 	}
-	if err := c.Edit(ctx, Reply{Text: "❌ <b>Cancelado</b>\n<s>" + h.card(v) + "</s>"}); err != nil {
+	title := "❌ <b>Cancelado</b>"
+	if v.Source == app.SourceRecurring {
+		title = "⏭️ <b>Não desta vez</b> (a recorrência continua)"
+	}
+	if err := c.Edit(ctx, Reply{Text: title + "\n<s>" + h.card(v) + "</s>"}); err != nil {
 		return err
 	}
 	return c.Answer(ctx, "Cancelado")
