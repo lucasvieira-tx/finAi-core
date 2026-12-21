@@ -80,6 +80,7 @@ type ledgerBot struct {
 	d      *Dispatcher
 	client *fakeClient
 	ai     *fakeAI
+	tr     *fakeTranscriber
 	nextID int64
 }
 
@@ -114,9 +115,12 @@ func newLedgerBot(t *testing.T) *ledgerBot {
 	l.SetLocation(loc)
 	f := &fakeAI{}
 	RegisterLedger(d, l, loc, nil)
-	RegisterFreeText(d, l, app.NewFreeText(l, f, loc, nil), loc, nil)
+	tr := &fakeTranscriber{}
+	ft := app.NewFreeText(l, f, loc, nil)
+	ft.SetTranscriber(tr)
+	RegisterFreeText(d, l, ft, loc, nil)
 	RegisterBasic(d, "test")
-	return &ledgerBot{d: d, client: c, ai: f}
+	return &ledgerBot{d: d, client: c, ai: f, tr: tr}
 }
 
 // send manda uma mensagem e devolve o que o bot respondeu.

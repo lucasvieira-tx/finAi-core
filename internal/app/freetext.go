@@ -34,6 +34,7 @@ type StructuredAI interface {
 type FreeText struct {
 	ledger *Ledger
 	ai     StructuredAI
+	tr     Transcriber // áudio (opcional)
 	loc    *time.Location
 	now    func() time.Time
 }
@@ -78,6 +79,10 @@ var extractionSchema = map[string]any{
 
 // Interpret extrai um lançamento do texto e o grava como pendente.
 func (f *FreeText) Interpret(ctx context.Context, text string) (TxView, error) {
+	return f.interpret(ctx, text, SourceText)
+}
+
+func (f *FreeText) interpret(ctx context.Context, text string, source Source) (TxView, error) {
 	text = strings.TrimSpace(text)
 	if len([]rune(text)) > MaxFreeTextLen {
 		return TxView{}, ErrTextTooLong
@@ -104,6 +109,7 @@ func (f *FreeText) Interpret(ctx context.Context, text string) (TxView, error) {
 	if err != nil {
 		return TxView{}, err
 	}
+	in.Source = source
 	return f.ledger.Add(ctx, in)
 }
 

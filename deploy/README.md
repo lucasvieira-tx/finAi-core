@@ -125,6 +125,11 @@ atualizar (abaixo).
 
 Sem a chave o bot funciona normalmente com os comandos e avisa que a IA está desligada.
 
+**Áudio (a partir da 0.6.0, opcional):** escolha um modelo de transcrição no painel da OpenAI e
+copie o preço dele por minuto. No `.env`, preencha `OPENAI_TRANSCRIBE_MODEL` e
+`OPENAI_PRICE_TRANSCRIBE_PER_MIN` e rode `docker compose up -d`. O log da subida mostra
+`audio=true`. No Telegram, grave "gastei dez no café".
+
 ## 7. Backup manual (até a Fase 8 automatizar)
 
 ```bash

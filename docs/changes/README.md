@@ -26,3 +26,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0017 | [Editar e excluir lançamentos](0017-fase-4-edicao.md) | 4 | 0.5.0 | `feat/f4-edicao` |
 | 0018 | [Plano da Fase 5 (áudio e foto)](0018-fase-5-plano.md) | 5 | 0.6.0 | `docs/f5-plano` |
 | 0019 | [O bot recebe voz, áudio, foto e arquivos](0019-fase-5-arquivos.md) | 5 | 0.6.0 | `feat/f5-arquivos` |
+| 0020 | [Lançamento por mensagem de voz](0020-fase-5-audio.md) | 5 | 0.6.0 | `feat/f5-audio` |

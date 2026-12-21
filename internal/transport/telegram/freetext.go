@@ -16,6 +16,7 @@ import (
 // Interpreter transforma texto livre em lançamento pendente (implementado por *app.FreeText).
 type Interpreter interface {
 	Interpret(ctx context.Context, text string) (app.TxView, error)
+	InterpretAudio(ctx context.Context, audio []byte, mime string, seconds int) (app.TxView, string, error)
 }
 
 // Botões do lançamento pendente: "lanc:<ação>:<id>[:<categoria>]".
@@ -32,7 +33,7 @@ const (
 )
 
 const freeTextHint = "✍️ Pode escrever normalmente, ex.: <i>gastei 45,90 no ifood ontem</i> ou " +
-	"<i>recebi 1200 do freela</i>. Eu preparo o lançamento e você confirma."
+	"<i>recebi 1200 do freela</i>, ou mandar uma mensagem de voz. Eu preparo o lançamento e você confirma."
 
 const msgUseCommand = "Enquanto isso, use <code>" + usageExpense + "</code>."
 
@@ -43,6 +44,8 @@ func RegisterFreeText(d *Dispatcher, l Ledger, it Interpreter, loc *time.Locatio
 	}
 	h := &freeTextHandlers{it: it, ledgerHandlers: ledgerHandlers{l: l, loc: loc, now: now}}
 	d.HandleText(h.text)
+	d.HandleMedia(MediaVoice, h.audio)
+	d.HandleMedia(MediaAudio, h.audio)
 	d.HandleCallback(cbPrefix, h.callback)
 	d.textHint = freeTextHint
 }
@@ -62,6 +65,60 @@ func (h *freeTextHandlers) text(ctx context.Context, c *Ctx) error {
 		return err
 	}
 	return c.Reply(ctx, r)
+}
+
+// MaxAudioBytes é o tamanho máximo de um áudio baixado (2 min de voz têm bem menos que isso).
+const MaxAudioBytes = 10 << 20
+
+// audio: voz → transcrição → mesmo cartão do texto livre, com a transcrição em cima (ADR 0011 §1).
+func (h *freeTextHandlers) audio(ctx context.Context, c *Ctx) error {
+	if c.Media.Duration > app.MaxAudioSeconds {
+		return audioError(app.ErrAudioTooLong)
+	}
+	data, err := c.Download(ctx, MaxAudioBytes)
+	if errors.Is(err, ErrFileTooLarge) {
+		return audioError(app.ErrAudioTooLong)
+	}
+	if err != nil {
+		return err
+	}
+	v, text, err := h.it.InterpretAudio(ctx, data, c.Media.MIME, c.Media.Duration)
+	heard := ""
+	if text != "" {
+		heard = "🎙️ <i>“" + html.EscapeString(text) + "”</i>\n"
+	}
+	if err != nil {
+		err = audioError(err)
+		var ue *UserError
+		if heard != "" && errors.As(err, &ue) {
+			return Userf("%s%s", heard, ue.Msg)
+		}
+		return err
+	}
+	r, err := h.pendingReply(ctx, v)
+	if err != nil {
+		return err
+	}
+	r.Text = heard + r.Text
+	return c.Reply(ctx, r)
+}
+
+func audioError(err error) error {
+	switch {
+	case errors.Is(err, app.ErrAudioOff):
+		return Userf("🎙️ O áudio não está ligado. Para ligar, preencha <code>OPENAI_TRANSCRIBE_MODEL</code> e " +
+			"<code>OPENAI_PRICE_TRANSCRIBE_PER_MIN</code> no <code>.env</code> (veja o guia de deploy). " +
+			"Enquanto isso, escreva o lançamento.")
+	case errors.Is(err, app.ErrAudioTooLong):
+		return Userf("🎙️ Áudio longo demais: mande até %d minutos, um lançamento por vez.", app.MaxAudioSeconds/60)
+	case errors.Is(err, app.ErrAudioFormat):
+		return Userf("🎙️ Não consigo ouvir esse formato. Mande uma mensagem de voz pelo próprio Telegram.")
+	case errors.Is(err, app.ErrAudioEmpty):
+		return Userf("🎙️ Não consegui entender o áudio. Tente de novo, falando mais perto do microfone, ou escreva o lançamento.")
+	case errors.Is(err, app.ErrTextTooLong):
+		return Userf("🎙️ Áudio longo demais: fale um lançamento por vez.")
+	}
+	return freeTextError(err)
 }
 
 // freeTextError traduz os erros do texto livre e da IA em mensagens ao usuário.

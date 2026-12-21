@@ -11,6 +11,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - O bot recebe voz, áudio, foto e imagem como arquivo (download com limite de tamanho, sem logar
   a URL) e a tabela `attachments` para os comprovantes (migration `00006`)
   ([0019](docs/changes/0019-fase-5-arquivos.md))
+- Lançamento por mensagem de voz: transcrição pela OpenAI (custo por minuto no `/uso` e no teto
+  mensal), cartão com a transcrição; variáveis `OPENAI_TRANSCRIBE_MODEL` e
+  `OPENAI_PRICE_TRANSCRIBE_PER_MIN` ([0020](docs/changes/0020-fase-5-audio.md))
 
 ## [0.5.0] - 2026-12-21 — Fase 4: categorias, contas e edição
 Migration nova `00005` (`pending_inputs`). Rollback para 0.4.0 é seguro: a tabela nova fica sem

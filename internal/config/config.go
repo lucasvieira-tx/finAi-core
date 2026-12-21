@@ -50,11 +50,15 @@ type Config struct {
 	OpenAIBaseURL     string        `env:"OPENAI_BASE_URL"`            // opcional (proxy/compatível)
 	AIMonthlyBudget   string        `env:"AI_MONTHLY_BUDGET_USD" envDefault:"5"`
 	AITimeout         time.Duration `env:"AI_TIMEOUT" envDefault:"15s"`
+	// Áudio (ADR 0011): sem o modelo, o bot não transcreve. O preço é obrigatório com o modelo.
+	OpenAITranscribeModel string `env:"OPENAI_TRANSCRIBE_MODEL"`
+	OpenAIPriceTranscribe string `env:"OPENAI_PRICE_TRANSCRIBE_PER_MIN"` // US$ por minuto de áudio
 
 	// Valores derivados em Load (micro-dólares).
 	AIPriceInputMicro  int64 `env:"-"`
 	AIPriceOutputMicro int64 `env:"-"`
 	AIBudgetMicro      int64 `env:"-"`
+	AITranscribeMicro  int64 `env:"-"` // por minuto
 
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
@@ -153,6 +157,12 @@ func (c *Config) validateAI() []error {
 	}
 	if c.AIPriceOutputMicro, err = ai.ParseUSD(c.OpenAIPriceOutput); err != nil {
 		errs = append(errs, fmt.Errorf("OPENAI_PRICE_OUTPUT_PER_1M inválido %q (US$ por 1M tokens, ex.: 0.60)", c.OpenAIPriceOutput))
+	}
+	c.OpenAITranscribeModel = strings.TrimSpace(c.OpenAITranscribeModel)
+	if c.OpenAITranscribeModel != "" {
+		if c.AITranscribeMicro, err = ai.ParseUSD(c.OpenAIPriceTranscribe); err != nil {
+			errs = append(errs, fmt.Errorf("OPENAI_PRICE_TRANSCRIBE_PER_MIN inválido %q (US$ por minuto de áudio, ex.: 0.006)", c.OpenAIPriceTranscribe))
+		}
 	}
 	return errs
 }

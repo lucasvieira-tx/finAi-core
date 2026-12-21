@@ -29,6 +29,7 @@ var (
 	ErrRefused        = errors.New("ia recusou a solicitação")
 	ErrTruncated      = errors.New("resposta da ia cortada")
 	ErrInvalidOutput  = errors.New("resposta da ia fora do formato")
+	ErrNotConfigured  = errors.New("recurso da ia não configurado")
 )
 
 // Recorder grava e soma chamadas (implementado por sqlcgen.Queries).
@@ -45,10 +46,14 @@ type Config struct {
 	PriceInputPer1M    int64
 	PriceOutputPer1M   int64
 	MonthlyBudgetMicro int64
-	Timeout            time.Duration    // padrão 15s
-	BaseURL            string           // vazio = API oficial; usado nos testes
-	Location           *time.Location   // fuso para "início do mês"
-	Now                func() time.Time // relógio; nil = time.Now
+	Timeout            time.Duration // padrão 15s
+	// Áudio (ADR 0011). Sem TranscribeModel, Transcribe devolve ErrNotConfigured.
+	TranscribeModel       string
+	PriceTranscribePerMin int64            // micro-dólares por minuto de áudio
+	MediaTimeout          time.Duration    // áudio e imagem; padrão 30s
+	BaseURL               string           // vazio = API oficial; usado nos testes
+	Location              *time.Location   // fuso para "início do mês"
+	Now                   func() time.Time // relógio; nil = time.Now
 }
 
 // Client chama a OpenAI.
@@ -63,6 +68,9 @@ type Client struct {
 func New(cfg Config, rec Recorder, log *slog.Logger) *Client {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 15 * time.Second
+	}
+	if cfg.MediaTimeout <= 0 {
+		cfg.MediaTimeout = 30 * time.Second
 	}
 	if cfg.Location == nil {
 		cfg.Location = time.UTC
