@@ -9,6 +9,10 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - ADRs 0006 (Telegram por long polling) e 0007 (deploy via GHCR), aceitas
   ([0005](docs/changes/0005-fase-2-plano.md))
 - Plano detalhado da Fase 2 no roadmap
+- Bot do Telegram por long polling: whitelist do dono, idempotência por `update_id`,
+  proteção contra pânico, `/start`, `/ajuda` e menu de comandos
+  ([0006](docs/changes/0006-fase-2-telegram-bot.md))
+- Variáveis `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_ID`, `TELEGRAM_MODE`, `TELEGRAM_POLL_TIMEOUT`
 
 ### Alterado
 - WORKFLOW: tags criadas pelo dono; orientação sobre PRs empilhados

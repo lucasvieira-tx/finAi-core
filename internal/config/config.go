@@ -31,6 +31,14 @@ type Config struct {
 	// MigrateOnStart aplica as migrations pendentes ao subir o app.
 	MigrateOnStart bool `env:"MIGRATE_ON_START" envDefault:"true"`
 
+	// TelegramBotToken é o token do @BotFather. Segredo: só no .env.
+	TelegramBotToken string `env:"TELEGRAM_BOT_TOKEN,required,notEmpty"`
+	// TelegramAllowedUserID é o único usuário atendido (o dono). Os demais são ignorados.
+	TelegramAllowedUserID int64 `env:"TELEGRAM_ALLOWED_USER_ID,required"`
+	// TelegramMode: "polling" (ADR 0006). "webhook" fica para o futuro.
+	TelegramMode        string        `env:"TELEGRAM_MODE" envDefault:"polling"`
+	TelegramPollTimeout time.Duration `env:"TELEGRAM_POLL_TIMEOUT" envDefault:"50s"`
+
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
 
@@ -80,6 +88,16 @@ func (c *Config) validate() error {
 
 	if c.DBMaxConns < 0 {
 		errs = append(errs, errors.New("DB_MAX_CONNS não pode ser negativo"))
+	}
+
+	if c.TelegramAllowedUserID <= 0 {
+		errs = append(errs, errors.New("TELEGRAM_ALLOWED_USER_ID deve ser o seu user_id do Telegram (número positivo)"))
+	}
+	if c.TelegramMode != "polling" {
+		errs = append(errs, fmt.Errorf("TELEGRAM_MODE %q não suportado (por enquanto só \"polling\")", c.TelegramMode))
+	}
+	if c.TelegramPollTimeout < 5*time.Second || c.TelegramPollTimeout > 60*time.Second {
+		errs = append(errs, errors.New("TELEGRAM_POLL_TIMEOUT deve estar entre 5s e 60s"))
 	}
 
 	if c.ShutdownTimeout <= 0 {

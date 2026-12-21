@@ -27,7 +27,7 @@ internal/
   store/postgres/            # pool pgx, migrations, queries (queries/*.sql → sqlcgen/ gerado)
     pgtest/                  # bancos isolados para testes de integração
   ai/                        # cliente OpenAI, prompts, schemas, registro de custo
-  transport/telegram/        # handlers, teclados inline, formatação de mensagens
+  transport/telegram/        # long polling, Dispatcher (whitelist, idempotência, rotas), Client
   scheduler/                 # jobs agendados
   report/                    # geração de gráficos, CSV, PDF
 migrations/                  # SQL versionado (goose), embutido no binário via embed.FS

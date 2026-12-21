@@ -24,6 +24,7 @@ import (
 	"github.com/lucasvieira-tx/finAi-core/internal/httpserver"
 	"github.com/lucasvieira-tx/finAi-core/internal/logger"
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres"
+	"github.com/lucasvieira-tx/finAi-core/internal/transport/telegram"
 	"github.com/lucasvieira-tx/finAi-core/internal/version"
 )
 
@@ -93,13 +94,61 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 		}
 	}
 
+	dispatcher := telegram.NewDispatcher(cfg.TelegramAllowedUserID, store.Queries, log)
+	telegram.RegisterBasic(dispatcher, version.Version)
+
+	tgBot, err := telegram.NewBot(ctx, telegram.Options{
+		Token:       cfg.TelegramBotToken,
+		PollTimeout: cfg.TelegramPollTimeout,
+	}, dispatcher, log)
+	if err != nil {
+		return err
+	}
+
 	srv := httpserver.New(cfg.HTTPAddr, version.Version, log, store)
-	if err := srv.Run(ctx, cfg.ShutdownTimeout); err != nil {
-		return fmt.Errorf("servidor HTTP: %w", err)
+
+	// HTTP e bot rodam juntos; se um falhar, o outro é encerrado.
+	err = runAll(ctx,
+		func(ctx context.Context) error {
+			if err := srv.Run(ctx, cfg.ShutdownTimeout); err != nil {
+				return fmt.Errorf("servidor HTTP: %w", err)
+			}
+			return nil
+		},
+		tgBot.Run,
+	)
+	if err != nil {
+		return err
 	}
 
 	log.Info("encerrado")
 	return nil
+}
+
+// runAll roda as funções em paralelo. A primeira que retornar erro cancela as demais;
+// devolve esse primeiro erro depois que todas terminam.
+func runAll(ctx context.Context, fns ...func(context.Context) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	errs := make(chan error, len(fns))
+	for _, fn := range fns {
+		go func() {
+			err := fn(ctx)
+			if err != nil {
+				cancel()
+			}
+			errs <- err
+		}()
+	}
+
+	var first error
+	for range fns {
+		if err := <-errs; err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
 }
 
 // healthcheck não carrega a config completa: só usa a porta de HTTP_ADDR,
