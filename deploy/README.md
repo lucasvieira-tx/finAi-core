@@ -210,7 +210,26 @@ docker compose exec backup finai-backup restore finai-AAAA-MM-DD.dump --yes
 docker compose up -d                               # sobe o app com os dados restaurados
 ```
 
-## 8. Comandos úteis
+## 8. Saber quando algo quebra (1.0.0)
+
+- **`/status` no bot:** versão e tempo no ar, banco (e tamanho), último backup, última execução de
+  cada job, IA no mês e quantos erros houve nas últimas 24h.
+- **Aviso de erro:** quando o app registra um erro, o bot manda "🚨 Erro: …" com só a mensagem e o
+  componente (ex.: `job recurrences`); os detalhes ficam em `docker compose logs app`. Cada erro
+  avisa no máximo 1 vez por hora, e no máximo 20 avisos por dia. `ERROR_ALERTS_ENABLED=false`
+  desliga.
+- **Bot fora do ar:** o bot parado não consegue avisar. Para isso existe o **batimento externo**
+  (opcional, grátis no [healthchecks.io](https://healthchecks.io)):
+  1. Crie uma conta e um check com **Period 5 minutes** e **Grace 10 minutes**; em
+     *Integrations*, deixe o e-mail (ou o app do celular).
+  2. Copie a URL de ping (`https://hc-ping.com/<código>`) para `HEARTBEAT_URL` no `.env` e rode
+     `docker compose up -d`. Trate a URL como segredo.
+  3. O app faz um GET a cada 5 minutos enquanto o banco, o agendador e o Telegram respondem. Se a
+     VPS cair, o app travar ou o banco sair do ar, os pings param e o serviço avisa você.
+- **`/healthz`** (o `HEALTHCHECK` do Docker) diz `"database"` e `"scheduler"`; o agendador falha
+  se ficar mais de 3 minutos sem dar uma volta. Veja com `docker compose ps` (coluna `STATUS`).
+
+## 9. Comandos úteis
 
 | Para… | Comando |
 |---|---|
@@ -222,7 +241,7 @@ docker compose up -d                               # sobe o app com os dados res
 
 > **Nunca** rode `docker compose down -v`: o `-v` apaga o volume do banco.
 
-## 9. Problemas comuns
+## 10. Problemas comuns
 
 | Sintoma | Causa e solução |
 |---|---|
@@ -231,6 +250,8 @@ docker compose up -d                               # sobe o app com os dados res
 | O bot não responde e o log mostra "não autorizado" | `TELEGRAM_ALLOWED_USER_ID` errado (passo 5) |
 | `pull access denied` / `denied` no `docker compose pull` | Pacote ainda privado: deixe público (passo 4) ou faça `docker login ghcr.io` |
 | `/healthz` com `"database":"fail"` | Banco fora do ar: `docker compose logs db` |
+| `/healthz` com `"scheduler":"fail"` | O agendador travou num job longo ou parou: `docker compose logs app` e `docker compose restart app` |
+| Log: `HEARTBEAT_URL inválida` | Use a URL completa, com `https://` |
 | `required variable ... is missing a value` | Faltou uma variável no `.env` |
 | Log: `OPENAI_MODEL é obrigatório…` / `OPENAI_PRICE_…` | Com `OPENAI_API_KEY` preenchida, modelo e preços são obrigatórios (seção IA) |
 | Bot: "Não consegui falar com a IA agora" sempre | Chave inválida, modelo inexistente ou VPS sem acesso a `api.openai.com`. Veja `docker compose logs app` (o log mostra o tipo de erro, ex. `http_401`) |

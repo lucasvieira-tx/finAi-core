@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/sqlcgen"
@@ -40,6 +41,8 @@ type Scheduler struct {
 	log  *slog.Logger
 	now  func() time.Time
 	jobs []Job
+
+	lastTick atomic.Int64 // unix nano da última volta (para o /healthz)
 }
 
 // New cria o Scheduler. now pode ser nil (time.Now).
@@ -76,6 +79,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 // (sem dados financeiros: os jobs devolvem erros sem valores).
 func (s *Scheduler) Tick(ctx context.Context) {
 	now := s.now()
+	defer func() { s.lastTick.Store(s.now().UnixNano()) }()
 	for _, j := range s.jobs {
 		if ctx.Err() != nil {
 			return
@@ -103,6 +107,33 @@ func (s *Scheduler) Tick(ctx context.Context) {
 			s.log.Info("agendador: job rodou", "job", j.Name, "period", period, "ms", time.Since(start).Milliseconds())
 		}
 	}
+}
+
+// StaleAfter é quanto tempo sem volta faz o /healthz acusar o agendador.
+const StaleAfter = 3 * Interval
+
+// Name implementa httpserver.HealthChecker.
+func (s *Scheduler) Name() string { return "scheduler" }
+
+// Check falha se o agendador não deu uma volta nos últimos StaleAfter (travado ou parado).
+// Um job longo (ex.: o resumo mensal) atrasa a volta seguinte, mas não por minutos.
+func (s *Scheduler) Check(context.Context) error {
+	last := s.lastTick.Load()
+	if last == 0 {
+		return fmt.Errorf("agendador ainda não rodou")
+	}
+	if age := s.now().Sub(time.Unix(0, last)); age > StaleAfter {
+		return fmt.Errorf("agendador parado há %s", age.Round(time.Second))
+	}
+	return nil
+}
+
+// LastTick é a hora da última volta (zero se ainda não rodou).
+func (s *Scheduler) LastTick() time.Time {
+	if v := s.lastTick.Load(); v != 0 {
+		return time.Unix(0, v)
+	}
+	return time.Time{}
 }
 
 func (s *Scheduler) safeRun(ctx context.Context, j Job, now time.Time) (err error) {

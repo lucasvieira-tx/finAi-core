@@ -53,7 +53,7 @@ func run(args []string) error {
 		if len(args) != 2 {
 			return errors.New(usage)
 		}
-		return withApp(func(ctx context.Context, _ config.Config, log *slog.Logger, store *postgres.Store) error {
+		return withApp(func(ctx context.Context, _ config.Config, log *slog.Logger, _ *logger.Alerter, store *postgres.Store) error {
 			return store.Migrate(ctx, postgres.MigrateCommand(args[1]), log)
 		})
 	case "healthcheck":
@@ -67,13 +67,15 @@ func run(args []string) error {
 }
 
 // withApp carrega config, logger e banco, e chama fn com um contexto cancelado por SIGINT/SIGTERM.
-func withApp(fn func(context.Context, config.Config, *slog.Logger, *postgres.Store) error) error {
+// O logger passa pelo Alerter (ADR 0016 §2), que conta os erros e avisa o dono no serve.
+func withApp(fn func(context.Context, config.Config, *slog.Logger, *logger.Alerter, *postgres.Store) error) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 	level, _ := cfg.SlogLevel() // já validado em config.Load
-	log := logger.New(os.Stdout, level).With("app", "finai", "version", version.Version)
+	alerter := logger.NewAlerter(cfg.ErrorAlertsEnabled, nil)
+	log := slog.New(alerter.Wrap(logger.NewHandler(os.Stdout, level))).With("app", "finai", "version", version.Version)
 	slog.SetDefault(log)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -85,10 +87,11 @@ func withApp(fn func(context.Context, config.Config, *slog.Logger, *postgres.Sto
 	}
 	defer store.Close()
 
-	return fn(ctx, cfg, log, store)
+	return fn(ctx, cfg, log, alerter, store)
 }
 
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *postgres.Store) error {
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *logger.Alerter, store *postgres.Store) error {
+	started := time.Now()
 	log.Info("iniciando", "env", cfg.AppEnv, "timezone", cfg.Timezone)
 
 	if cfg.MigrateOnStart {
@@ -134,6 +137,20 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	telegram.RegisterReports(dispatcher, ledger, aiClient)
 	telegram.RegisterExport(dispatcher, ledger)
 	telegram.RegisterUsage(dispatcher, aiClient)
+
+	// Agendador (ADR 0015): sem jobs, com SCHEDULER_ENABLED=false.
+	sched := scheduler.New(store.Queries, log, nil)
+	status := telegram.Status{
+		Version: version.Version, Started: started, DB: store,
+		BackupFile: cfg.BackupStatusFile, BackupMaxAge: cfg.BackupMaxAge,
+		Usage: aiClient, Errors24h: alerter.Errors24h, Location: cfg.Location,
+	}
+	checks := []httpserver.HealthChecker{store}
+	if cfg.SchedulerEnabled {
+		status.Scheduler = sched
+		checks = append(checks, sched)
+	}
+	telegram.RegisterStatus(dispatcher, status)
 	telegram.RegisterBasic(dispatcher, version.Version)
 
 	tgBot, err := telegram.NewBot(ctx, telegram.Options{
@@ -144,10 +161,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 		return err
 	}
 
-	srv := httpserver.New(cfg.HTTPAddr, version.Version, log, store)
+	srv := httpserver.New(cfg.HTTPAddr, version.Version, log, checks...)
 
-	// Agendador (ADR 0015): sem jobs, com SCHEDULER_ENABLED=false.
-	sched := scheduler.New(store.Queries, log, nil)
 	if cfg.SchedulerEnabled {
 		sched.Add(scheduler.Job{
 			Name: "purge_attachments", Due: scheduler.Daily(scheduler.Clock{Hour: 3}, cfg.Location),
@@ -181,8 +196,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 		log.Info("agendador desligado (SCHEDULER_ENABLED=false)")
 	}
 
-	// HTTP e bot rodam juntos; se um falhar, o outro é encerrado.
-	err = runAll(ctx,
+	// HTTP, bot, agendador, avisos e batimento rodam juntos; se um falhar, os outros são encerrados.
+	tasks := []func(context.Context) error{
 		func(ctx context.Context) error {
 			if err := srv.Run(ctx, cfg.ShutdownTimeout); err != nil {
 				return fmt.Errorf("servidor HTTP: %w", err)
@@ -191,7 +206,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 		},
 		tgBot.Run,
 		sched.Run,
-	)
+		func(ctx context.Context) error {
+			return alerter.Run(ctx, func(ctx context.Context, text string) error {
+				return dispatcher.Notify(ctx, telegram.Reply{Text: text})
+			}, log)
+		},
+	}
+	if cfg.HeartbeatURL != "" {
+		hb := httpserver.Heartbeat{URL: cfg.HeartbeatURL, Checks: append([]httpserver.HealthChecker{tgBot}, checks...), Log: log}
+		tasks = append(tasks, hb.Run)
+	}
+	err = runAll(ctx, tasks...)
 	if err != nil {
 		return err
 	}

@@ -12,6 +12,10 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   `BACKUP_AT`, 30 dias na VPS, cópia externa criptografada com rclone, ensaio de restauração
   mensal, `finai-backup now|list|test-restore|fetch|restore`). O app avisa no Telegram se o backup
   atrasar ou falhar (`BACKUP_MAX_AGE`) ([0033](docs/changes/0033-fase-8-backup.md))
+- `/status` (versão, tempo no ar, banco, backup, jobs, IA no mês e erros em 24h); aviso no
+  Telegram para cada erro do log (só a mensagem, 1 por hora por erro, até 20 por dia;
+  `ERROR_ALERTS_ENABLED`); batimento externo opcional (`HEARTBEAT_URL`); `/healthz` com o
+  agendador ([0034](docs/changes/0034-fase-8-observabilidade.md))
 
 ## [0.8.0] - 2026-12-21 — Fase 7: orçamentos e recorrências
 Migrations novas: `00007` (`job_runs`), `00008` (`budgets`, `budget_alerts`) e `00009`

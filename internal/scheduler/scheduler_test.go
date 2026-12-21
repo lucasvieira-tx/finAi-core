@@ -106,3 +106,26 @@ func TestClock(t *testing.T) {
 		}
 	}
 }
+
+func TestCheck(t *testing.T) {
+	now := at(2026, 12, 21, 10, 0)
+	s := New(&fakeRuns{seen: map[string]bool{}}, slog.New(slog.NewTextHandler(io.Discard, nil)), func() time.Time { return now })
+	if s.Name() != "scheduler" {
+		t.Errorf("Name = %q", s.Name())
+	}
+	if err := s.Check(t.Context()); err == nil {
+		t.Error("antes da primeira volta deveria falhar")
+	}
+	s.Tick(t.Context())
+	if !s.LastTick().Equal(now) {
+		t.Errorf("LastTick = %v", s.LastTick())
+	}
+	now = now.Add(StaleAfter)
+	if err := s.Check(t.Context()); err != nil {
+		t.Errorf("no limite: %v", err)
+	}
+	now = now.Add(time.Second)
+	if err := s.Check(t.Context()); err == nil {
+		t.Error("parado há mais de 3 min deveria falhar")
+	}
+}

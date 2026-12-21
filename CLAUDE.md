@@ -93,8 +93,13 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 
 - `cmd/finai/` — entrypoint (só a montagem das dependências)
 - `internal/config` — variáveis de ambiente (adicione campos novos aqui + `.env.example`)
-- `internal/logger` — slog JSON com mascaramento (nomes de campo sensíveis em `sensitiveKeys`)
+- `internal/logger` — slog JSON com mascaramento (nomes de campo sensíveis em `sensitiveKeys`).
+  `Alerter` (ADR 0016 §2): todo `log.Error` vira "🚨 Erro: <mensagem> (<componente>)" no Telegram
+  (componente = atributos `job`/`route`/`check`/`purpose`; nenhum outro atributo sai). Escreva a
+  mensagem do `Error` como texto fixo, sem dados; o que varia vai em atributos
 - `internal/httpserver` — `net/http`; dependências entram no `/healthz` via `HealthChecker`
+  (banco e agendador). `Heartbeat` faz o GET do `HEARTBEAT_URL` (nunca logue a URL). O `/status`
+  é `telegram.RegisterStatus` (`status.go`)
 - `internal/version` — versão via ldflags (fonte: arquivo `VERSION`)
 - `internal/store/postgres` — `Open`, `Migrate`, `Store` (embute `sqlcgen.Queries`)
   - `queries/*.sql` → `make sqlc` → `sqlcgen/` (gerado, **não editar**)

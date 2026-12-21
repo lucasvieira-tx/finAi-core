@@ -221,6 +221,14 @@ func TestClaimJobRunOncePerPeriod(t *testing.T) {
 	if _, err := s.ClaimJobRun(ctx, sqlcgen.ClaimJobRunParams{Job: "", Period: "x"}); err == nil {
 		t.Error("job vazio deveria falhar")
 	}
+
+	runs, err := s.LastJobRuns(ctx)
+	if err != nil || len(runs) != 2 || runs[0].Job != "monthly" || runs[1].Job != "weekly" || runs[1].RanAt.IsZero() {
+		t.Errorf("LastJobRuns = %+v, %v", runs, err)
+	}
+	if size, err := s.DatabaseSize(ctx); err != nil || size <= 0 {
+		t.Errorf("DatabaseSize = %d, %v", size, err)
+	}
 }
 
 func TestRunRecurrenceOnce(t *testing.T) {
