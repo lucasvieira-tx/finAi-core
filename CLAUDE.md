@@ -26,6 +26,10 @@ Não há dashboard web. Roda em Docker numa VPS.
 - Fase 7 (v0.8.0): agendador próprio com `job_runs` (ADR 0015); `/orcamento` e alertas de 80/100%;
   `/recorrente` (pendente "Foi pago?" no dia); resumo semanal (sem IA) e mensal (`/relatorio` +
   fechamento dos orçamentos).
+- Fase 8 (v1.0.0): backup diário com cópia externa criptografada e ensaio mensal (ADR 0016,
+  `deploy/backup/`); `/status`, aviso de erro no Telegram, batimento externo; limites por minuto
+  de mensagens e IA; compose endurecido, `govulncheck`, Dependabot, `docs/SECURITY.md`; guia de
+  operação `docs/OPERATIONS.md`.
 
 ## Onde está cada coisa
 
@@ -38,6 +42,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 | Como trabalhar (branches, commits, versões, docs) | `docs/WORKFLOW.md` |
 | O que cada mudança fez e por quê | `docs/changes/` + `CHANGELOG.md` |
 | Modelo de ameaça, o que foi revisado, como trocar segredos | `docs/SECURITY.md` |
+| Operar na VPS: atualizar, voltar versão, restaurar, o que fazer com cada aviso | `docs/OPERATIONS.md` |
 
 ## Regras obrigatórias
 
@@ -87,7 +92,8 @@ make migrate-up | migrate-down | migrate-status
 
 O CI (`.github/workflows/ci.yml`) roda lint, testes, `sqlc diff` e build da imagem em todo PR.
 O Release (`.github/workflows/release.yml`) publica a imagem no GHCR quando o dono cria a tag
-`vX.Y.Z`. A tag precisa ser igual ao arquivo `VERSION`. Produção: `deploy/` (compose + guia).
+`vX.Y.Z` (as imagens `finai-core` e `finai-backup`). A tag precisa ser igual ao arquivo `VERSION`.
+Produção: `deploy/` (compose + guia de instalação) e `docs/OPERATIONS.md` (operação).
 
 Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`).
 

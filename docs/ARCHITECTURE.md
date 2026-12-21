@@ -1,53 +1,76 @@
 # Arquitetura
 
-> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21).
+> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21; atualizada na 1.0.0).
 
 ## Visão geral
 
-Um único binário Go (monólito modular) rodando em Docker na VPS, com PostgreSQL ao lado.
+Um único binário Go (monólito modular) rodando em Docker na VPS, com PostgreSQL ao lado e um
+contêiner de backup que só lê o banco.
 
 ```
-                    ┌──────────────────────── Go app (finai) ────────────────────────┐
-Telegram Bot API ──▶│ transport/telegram  →  app/ (casos de uso)  →  store/ (Postgres) │──▶ PostgreSQL
-   (webhook ou      │        │                     │                                  │
-    long polling)   │        │                     └──▶ ai/ (OpenAI)  ──────────────────▶ OpenAI API
-                    │        └── scheduler/ (cron: recorrências, resumos, backup)      │
-                    │ httpserver/ (/healthz, webhook)                                  │
-                    └─────────────────────────────────────────────────────────────────┘
+                    ┌──────────────────────── app (finai, distroless) ──────────────────────┐
+Telegram Bot API ◀─▶│ transport/telegram ─▶ app/ (casos de uso) ─▶ store/postgres ──────────┼─▶ PostgreSQL ◀── backup
+ (long polling)     │   │  whitelist, chat privado,     │                                   │   (db)          (pg_dump diário,
+                    │   │  limite/min, idempotência     └─▶ ai/ (limite/min, teto US$) ─────┼─▶ OpenAI API     rclone crypt ─▶ destino
+                    │   ├── scheduler/ (recorrências, resumos, limpeza, backup_check)        │                 externo; status.json)
+                    │   │      └─ lê ~/finai/backups/status.json (backup/) ◀────────────────┼───────────────────────┘
+                    │   └── report/ (PNG, CSV, PDF)                                         │
+                    │ httpserver/ (/healthz: banco + agendador; batimento ─▶ HEARTBEAT_URL) │
+                    │ logger/ (JSON mascarado; Alerter: erro ─▶ 🚨 no Telegram)             │
+                    └───────────────────────────────────────────────────────────────────────┘
 ```
 
-## Estrutura de pastas planejada
+## Estrutura de pastas
 
 ```
-cmd/finai/main.go            # entrypoint: carrega config, injeta dependências, sobe tudo
+cmd/finai/main.go            # entrypoint: carrega config, injeta dependências, sobe tudo (runAll)
 internal/
   config/                    # leitura e validação de variáveis de ambiente
+  logger/                    # slog JSON com mascaramento; Alerter (aviso de erro no Telegram)
+  httpserver/                # /healthz (HealthChecker) e Heartbeat (batimento externo)
+  version/                   # versão via ldflags
   domain/money/              # reais ↔ centavos (Parse/Format)
-  app/                       # casos de uso (Ledger: lançar, extrato, saldo, desfazer…)
+  app/                       # casos de uso: Ledger, FreeText, períodos, relatórios, orçamentos,
+                             # recorrências, resumos
   store/postgres/            # pool pgx, migrations, queries (queries/*.sql → sqlcgen/ gerado)
     pgtest/                  # bancos isolados para testes de integração
-  ai/                        # cliente OpenAI, prompts, schemas, registro de custo
-  transport/telegram/        # long polling, Dispatcher (whitelist, idempotência, rotas), Client
-  scheduler/                 # jobs agendados
-  report/                    # geração de gráficos, CSV, PDF
+  ai/                        # cliente OpenAI: schema estrito, custo, teto mensal, limite por minuto
+  ratelimit/                 # janela deslizante em memória
+  transport/telegram/        # long polling, Dispatcher (whitelist, rotas, perguntas), handlers,
+                             # /status
+  scheduler/                 # agendador com job_runs (uma vez por período)
+  report/                    # gráficos PNG, CSV, PDF
+  backup/                    # lê o status.json/restore.json do contêiner de backup
 migrations/                  # SQL versionado (goose), embutido no binário via embed.FS
-deploy/                      # docker-compose.prod.yml, guia da VPS
-docs/                        # toda a documentação
+deploy/                      # docker-compose.prod.yml, guia da VPS, .env.example
+  backup/                    # imagem finai-backup (Dockerfile, script, teste de ponta a ponta)
+docs/                        # toda a documentação (OPERATIONS e SECURITY incluídos)
 ```
 
 **Regra de dependência:** `transport` → `app` → `domain`; `app` usa as interfaces de `store` e
-`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. Isso permite testar os
-casos de uso com fakes.
+`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. `report` e `backup` só
+recebem ou leem dados prontos (não acessam banco nem IA). Isso permite testar os casos de uso com
+fakes.
 
 ## Fluxo principal: registrar um gasto por texto
 
-1. O Telegram envia o update e o handler verifica a whitelist e a idempotência (`update_id`)
-2. Comando (`/gasto`) → `app.Ledger.Add` confirmado. Texto livre → `app.FreeText.Interpret`:
+1. O Telegram envia o update; o `Dispatcher` confere a whitelist e o chat privado, o limite por
+   minuto e a idempotência (`update_id`)
+2. Comando (`/gasto`) → `app.Ledger.Add` confirmado. Texto livre → `app.FreeText.Understand`:
    `ai.Client.Structured` (schema estrito) e validação de cada campo no código
 3. Categoria: `#tag` digitada → regra aprendida (`category_rules`) → sugestão da IA → Outros
-4. Texto livre cria a transação com `status=pending` e envia o cartão com botões (`lanc:*`)
-5. Callback `✅` → `status=confirmed` (Fase 4+: verifica orçamento → alerta)
+4. Texto livre cria a transação com `status=pending` e envia o cartão com botões
+5. Callback `✅` → `status=confirmed` → alertas de orçamento (80/100%)
 6. Callback `🏷️` → seletor (raiz → subcategoria) → atualiza e grava `category_rules`
+
+## Operação
+
+- **Agendador** (`internal/scheduler`): `purge_attachments` (03:00), `recurrences`
+  (`RECURRING_AT`), `backup_check` (07:00), `weekly_summary`, `monthly_summary`.
+- **Backup** (contêiner `backup`): dump às `BACKUP_AT`, cópia externa criptografada, ensaio no
+  dia 2. O app só lê o resultado.
+- **Quando algo quebra:** `/status`, aviso 🚨 no Telegram para cada erro do log (sem dados) e o
+  batimento externo para quando o próprio bot cai. Detalhes em `docs/OPERATIONS.md`.
 
 ## Decisões
 

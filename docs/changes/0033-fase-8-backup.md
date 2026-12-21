@@ -1,7 +1,7 @@
 # 0033 — Backup automático com cópia externa criptografada e ensaio de restauração
 
 - **Fase:** 8
-- **Versão:** 1.0.0 (em andamento)
+- **Versão:** 1.0.0
 - **Branch:** `feat/f8-backup`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0012, 0016 (§1)

@@ -5,6 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [1.0.0] - 2026-12-21 — Fase 8: robustez
+Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,
+todas com padrão: veja "Da 0.8.x para a 1.0.0" em `docs/OPERATIONS.md`. Rollback para 0.8.0 é
+seguro.
+
 ### Adicionado
 - ADR 0016 (backup automático, observabilidade pelo bot e limites de uso), aceita, e plano da
   Fase 8 ([0032](docs/changes/0032-fase-8-plano.md))
@@ -21,6 +27,8 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   ([0035](docs/changes/0035-fase-8-limites.md))
 - `docs/SECURITY.md` (revisão de segurança e troca de segredos), `govulncheck` no CI e Dependabot
   semanal ([0036](docs/changes/0036-fase-8-seguranca.md))
+- `docs/OPERATIONS.md`: instalar, atualizar, voltar versão, backup, restauração e o que fazer com
+  cada aviso ([0037](docs/changes/0037-fase-8-operacao.md))
 
 ### Alterado
 - Compose de produção endurecido: app `read_only` e sem capacidades, `no-new-privileges` em

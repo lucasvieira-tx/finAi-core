@@ -13,7 +13,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
-| 8 — Robustez → v1.0.0 | 🟨 | v1.0.0 |
+| 8 — Robustez → v1.0.0 | 🟨 (código pronto; PRs, tag e uso real com o dono) | v1.0.0 |
 
 ---
 
@@ -305,6 +305,7 @@ pessoa (ou IA) consegue operar, atualizar e restaurar seguindo um guia só.
 - ✅ `feat/f8-observabilidade` ([0034](changes/0034-fase-8-observabilidade.md))
 - ✅ `feat/f8-limites` ([0035](changes/0035-fase-8-limites.md))
 - ✅ `chore/f8-seguranca` ([0036](changes/0036-fase-8-seguranca.md))
+- ✅ `docs/f8-operacao` ([0037](changes/0037-fase-8-operacao.md))
 
 | Branch | Entrega |
 |---|---|

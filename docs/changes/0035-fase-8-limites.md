@@ -1,7 +1,7 @@
 # 0035 — Limites de uso: mensagens e chamadas à IA por minuto
 
 - **Fase:** 8
-- **Versão:** 1.0.0 (em andamento)
+- **Versão:** 1.0.0
 - **Branch:** `feat/f8-limites`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0003, 0016 (§3)
