@@ -16,8 +16,8 @@ import (
 
 // Interpreter transforma texto livre em lançamento pendente (implementado por *app.FreeText).
 type Interpreter interface {
-	Interpret(ctx context.Context, text string) (app.TxView, error)
-	InterpretAudio(ctx context.Context, audio []byte, mime string, seconds int) (app.TxView, string, error)
+	Understand(ctx context.Context, text string) (app.Outcome, error)
+	UnderstandAudio(ctx context.Context, audio []byte, mime string, seconds int) (app.Outcome, string, error)
 	InterpretReceipt(ctx context.Context, r app.Receipt) (app.TxView, *app.Duplicate, error)
 }
 
@@ -35,7 +35,8 @@ const (
 )
 
 const freeTextHint = "✍️ Pode escrever normalmente, ex.: <i>gastei 45,90 no ifood ontem</i> ou " +
-	"<i>recebi 1200 do freela</i>, mandar uma mensagem de voz ou a foto de um comprovante. Eu preparo o lançamento e você confirma."
+	"<i>recebi 1200 do freela</i>, mandar uma mensagem de voz ou a foto de um comprovante. Eu preparo o " +
+	"lançamento e você confirma. Também dá para perguntar: <i>quanto gastei com uber esse mês?</i>"
 
 const msgUseCommand = "Enquanto isso, use <code>" + usageExpense + "</code>."
 
@@ -60,15 +61,48 @@ type freeTextHandlers struct {
 }
 
 func (h *freeTextHandlers) text(ctx context.Context, c *Ctx) error {
-	v, err := h.it.Interpret(ctx, c.Text)
+	o, err := h.it.Understand(ctx, c.Text)
 	if err != nil {
 		return freeTextError(err)
 	}
-	r, err := h.pendingReply(ctx, v)
+	r, err := h.outcomeReply(ctx, c, o)
 	if err != nil {
 		return err
 	}
 	return c.Reply(ctx, r)
+}
+
+// outcomeReply: o cartão do lançamento pendente ou a resposta da pergunta.
+func (h *freeTextHandlers) outcomeReply(ctx context.Context, c *Ctx, o app.Outcome) (Reply, error) {
+	if o.Question != nil {
+		return h.answerReply(ctx, c, *o.Question)
+	}
+	return h.pendingReply(ctx, o.Tx)
+}
+
+// answerReply responde uma pergunta com o resultado da consulta, montado pelo código
+// (ADR 0013 §4): o resumo do /gastos, ou o extrato filtrado se pediu a lista.
+func (h *freeTextHandlers) answerReply(ctx context.Context, c *Ctx, q app.Question) (Reply, error) {
+	var r Reply
+	if q.Metric == app.MetricList {
+		f := q.Filter
+		var err error
+		if r, _, err = h.statementView(ctx, stmtQuery{f: &f, enc: c.d.encodeFilter(f)}); err != nil {
+			return Reply{}, err
+		}
+	} else {
+		s, err := h.l.Summarize(ctx, q.Filter)
+		if err != nil {
+			return Reply{}, err
+		}
+		r = h.summaryReply(c.d, s)
+	}
+	head := "🔎 "
+	for _, n := range q.Notes {
+		head = "⚠️ " + html.EscapeString(n) + "\n" + head
+	}
+	r.Text = head + r.Text
+	return r, nil
 }
 
 // MaxAudioBytes é o tamanho máximo de um áudio baixado (2 min de voz têm bem menos que isso).
@@ -86,7 +120,7 @@ func (h *freeTextHandlers) audio(ctx context.Context, c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	v, text, err := h.it.InterpretAudio(ctx, data, c.Media.MIME, c.Media.Duration)
+	o, text, err := h.it.UnderstandAudio(ctx, data, c.Media.MIME, c.Media.Duration)
 	heard := ""
 	if text != "" {
 		heard = "🎙️ <i>“" + html.EscapeString(text) + "”</i>\n"
@@ -99,7 +133,7 @@ func (h *freeTextHandlers) audio(ctx context.Context, c *Ctx) error {
 		}
 		return err
 	}
-	r, err := h.pendingReply(ctx, v)
+	r, err := h.outcomeReply(ctx, c, o)
 	if err != nil {
 		return err
 	}
