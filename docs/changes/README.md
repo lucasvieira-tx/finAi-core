@@ -1,0 +1,10 @@
+# Registro de mudanças detalhado
+
+Cada mudança ou feature relevante tem um arquivo aqui, explicando **o que** mudou, **por quê**
+e **como funciona**. O `CHANGELOG.md` é o resumo; estes arquivos são a explicação completa.
+
+Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
+
+| # | Mudança | Fase | Versão | Branch |
+|---|---|---|---|---|
+| 0001 | [Documentação inicial, PRD e decisões](0001-fase-0-documentacao.md) | 0 | 0.1.0 | `claude/gallant-volta-5gkrnf` (escopo: `docs/f0-prd`) |
