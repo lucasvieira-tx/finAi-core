@@ -225,6 +225,8 @@ func insightsNotice(err error) string {
 		return "Sem insights: a IA está desligada."
 	case errors.Is(err, ai.ErrBudgetExceeded):
 		return "Sem insights: o teto mensal da IA foi atingido (veja /uso)."
+	case errors.Is(err, ai.ErrRateLimited):
+		return "Sem insights: muitas chamadas à IA neste minuto. Tente de novo daqui a pouco."
 	}
 	return "Sem insights: a IA não respondeu agora. Tente de novo mais tarde."
 }

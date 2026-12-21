@@ -19,6 +19,7 @@ import (
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/shared"
 
+	"github.com/lucasvieira-tx/finAi-core/internal/ratelimit"
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/sqlcgen"
 )
 
@@ -31,6 +32,9 @@ var (
 	ErrTruncated      = errors.New("resposta da ia cortada")
 	ErrInvalidOutput  = errors.New("resposta da ia fora do formato")
 	ErrNotConfigured  = errors.New("recurso da ia não configurado")
+	// ErrRateLimited: passou de RateLimitPerMinute (ADR 0016 §3). Embrulha ErrUnavailable, então
+	// quem trata "IA indisponível" já trata este também.
+	ErrRateLimited = fmt.Errorf("%w: limite de chamadas por minuto", ErrUnavailable)
 )
 
 // Recorder grava e soma chamadas (implementado por sqlcgen.Queries).
@@ -57,9 +61,12 @@ type Config struct {
 	VisionModel            string
 	PriceVisionInputPer1M  int64
 	PriceVisionOutputPer1M int64
-	BaseURL                string           // vazio = API oficial; usado nos testes
-	Location               *time.Location   // fuso para "início do mês"
-	Now                    func() time.Time // relógio; nil = time.Now
+	// RateLimitPerMinute: no máximo tantas chamadas (texto, voz, foto, insights) por minuto;
+	// 0 = sem limite. O teto mensal em US$ vale à parte.
+	RateLimitPerMinute int
+	BaseURL            string           // vazio = API oficial; usado nos testes
+	Location           *time.Location   // fuso para "início do mês"
+	Now                func() time.Time // relógio; nil = time.Now
 }
 
 // Client chama a OpenAI.
@@ -68,6 +75,8 @@ type Client struct {
 	oc  openai.Client
 	rec Recorder
 	log *slog.Logger
+
+	limit *ratelimit.Window
 }
 
 // New cria o cliente. Com cfg.Enabled=false, Structured sempre devolve ErrDisabled.
@@ -92,7 +101,20 @@ func New(cfg Config, rec Recorder, log *slog.Logger) *Client {
 	if cfg.BaseURL != "" {
 		opts = append(opts, option.WithBaseURL(cfg.BaseURL))
 	}
-	return &Client{cfg: cfg, oc: openai.NewClient(opts...), rec: rec, log: log}
+	return &Client{
+		cfg: cfg, oc: openai.NewClient(opts...), rec: rec, log: log,
+		limit: ratelimit.New(cfg.RateLimitPerMinute, time.Minute, cfg.Now),
+	}
+}
+
+// allow aplica o limite por minuto. Fica antes da consulta do teto: uma rajada não chega nem a
+// tocar o banco.
+func (c *Client) allow(purpose string) error {
+	if c.limit.Allow() {
+		return nil
+	}
+	c.log.Warn("limite de chamadas à IA por minuto atingido", "purpose", purpose)
+	return ErrRateLimited
 }
 
 // Enabled indica se a IA está ligada.
@@ -141,6 +163,9 @@ func (c *Client) Structured(ctx context.Context, req Request, out any) error {
 			openai.TextContentPart(req.User),
 			openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{URL: url, Detail: "high"}),
 		})
+	}
+	if err := c.allow(req.Purpose); err != nil {
+		return err
 	}
 	usage, err := c.MonthUsage(ctx)
 	if err != nil {

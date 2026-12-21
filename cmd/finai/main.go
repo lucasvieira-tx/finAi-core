@@ -102,6 +102,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 
 	dispatcher := telegram.NewDispatcher(cfg.TelegramAllowedUserID, store.Queries, log)
 	dispatcher.SetInputs(store.Queries, nil)
+	dispatcher.SetRateLimit(cfg.RateLimitMessages)
 	aiClient := ai.New(ai.Config{
 		Enabled:            cfg.AIEnabled(),
 		APIKey:             cfg.OpenAIAPIKey,
@@ -120,6 +121,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 		VisionModel:            cfg.OpenAIVisionModel,
 		PriceVisionInputPer1M:  cfg.AIVisionInputMicro,
 		PriceVisionOutputPer1M: cfg.AIVisionOutputMicro,
+
+		RateLimitPerMinute: cfg.RateLimitAI,
 	}, store.Queries, log)
 	if cfg.AIEnabled() {
 		log.Info("IA ligada", "model", cfg.OpenAIModel, "monthly_budget", ai.FormatUSD(cfg.AIBudgetMicro),

@@ -50,6 +50,9 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.WeeklySummaryEnabled || cfg.WeeklySummaryAt.String() != "20:00" || !cfg.MonthlySummaryEnabled || cfg.MonthlySummaryAt.String() != "09:00" {
 		t.Errorf("resumos: %+v", cfg)
 	}
+	if cfg.RateLimitMessages != 30 || cfg.RateLimitAI != 20 {
+		t.Errorf("limites: %d %d", cfg.RateLimitMessages, cfg.RateLimitAI)
+	}
 	if !cfg.ErrorAlertsEnabled || cfg.HeartbeatURL != "" {
 		t.Errorf("observabilidade: alerts=%v heartbeat=%q", cfg.ErrorAlertsEnabled, cfg.HeartbeatURL)
 	}
@@ -87,6 +90,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "BACKUP_MAX_AGE": "10m"})); err == nil {
 		t.Error("BACKUP_MAX_AGE curto deveria falhar")
+	}
+	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "RATE_LIMIT_AI": "-1"})); err == nil {
+		t.Error("RATE_LIMIT_AI negativo deveria falhar")
 	}
 	for _, u := range []string{"hc-ping.com/abc", "ftp://x/abc", "https://"} {
 		_, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "HEARTBEAT_URL": u}))

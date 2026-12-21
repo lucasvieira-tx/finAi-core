@@ -16,6 +16,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   Telegram para cada erro do log (só a mensagem, 1 por hora por erro, até 20 por dia;
   `ERROR_ALERTS_ENABLED`); batimento externo opcional (`HEARTBEAT_URL`); `/healthz` com o
   agendador ([0034](docs/changes/0034-fase-8-observabilidade.md))
+- Limites por minuto: `RATE_LIMIT_MESSAGES` (30; avisa uma vez e ignora o resto) e
+  `RATE_LIMIT_AI` (20; `ai.ErrRateLimited`, tratado como IA indisponível)
+  ([0035](docs/changes/0035-fase-8-limites.md))
 
 ## [0.8.0] - 2026-12-21 — Fase 7: orçamentos e recorrências
 Migrations novas: `00007` (`job_runs`), `00008` (`budgets`, `budget_alerts`) e `00009`

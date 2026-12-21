@@ -12,10 +12,12 @@ import (
 	"runtime/debug"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/lucasvieira-tx/finAi-core/internal/ratelimit"
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/sqlcgen"
 )
 
@@ -50,6 +52,7 @@ const (
 	MsgStaleButton    = "Este botão não está mais disponível."
 	MsgInternalError  = "⚠️ Algo deu errado do meu lado. Tente de novo em instantes."
 	MsgUnknownCommand = "Não conheço esse comando. Veja /ajuda."
+	MsgRateLimited    = "Calma, recebi muitas mensagens em pouco tempo. 😅 Espere um minuto e mande de novo o que faltou."
 	MsgFreeText       = "Por enquanto eu só entendo comandos (veja /ajuda). Entender texto livre, áudio e foto vem nas próximas versões. 🙂"
 )
 
@@ -70,6 +73,15 @@ type Dispatcher struct {
 	replies map[string]ReplyFunc // por ação da pergunta
 	now     func() time.Time
 	filters filterCache // filtros de consulta que não cabem no botão (ADR 0013)
+
+	limit       *ratelimit.Window // updates por minuto (ADR 0016 §3); nil = sem limite
+	limitWarned atomic.Bool       // já avisou desta rajada
+}
+
+// SetRateLimit limita os updates do dono a perMinute por minuto (0 = sem limite). Os jobs do
+// agendador (Notify) não contam.
+func (d *Dispatcher) SetRateLimit(perMinute int) {
+	d.limit = ratelimit.New(perMinute, time.Minute, func() time.Time { return d.now() })
 }
 
 // NewDispatcher cria um Dispatcher. client pode ser definido depois com SetClient
@@ -131,6 +143,19 @@ func (d *Dispatcher) Dispatch(ctx context.Context, req Request) {
 		log.Warn("update de usuário não autorizado ignorado", "user_id", req.UserID)
 		return
 	}
+
+	// Limite de mensagens: avisa uma vez por rajada e ignora o resto até a janela liberar.
+	// Botões sempre recebem o aviso (senão ficam "carregando" no app).
+	if !d.limit.Allow() {
+		if !d.limitWarned.Swap(true) {
+			log.Warn("limite de mensagens por minuto atingido")
+			d.replyError(ctx, &req, Userf(MsgRateLimited))
+		} else if req.IsCallback() {
+			d.replyError(ctx, &req, Userf(MsgRateLimited))
+		}
+		return
+	}
+	d.limitWarned.Store(false)
 
 	// Marca antes de processar ("no máximo uma vez"): um update reentregue após restart nunca
 	// cria um lançamento duplicado. Se o processamento falhar, o usuário recebe a mensagem de erro.
