@@ -158,6 +158,29 @@ func TestMarkUpdateProcessedIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestAICallsUsage(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	monthStart := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	errKind := "timeout"
+	for _, p := range []sqlcgen.RecordAICallParams{
+		{Purpose: "extract", Model: "m", InputTokens: 1000, OutputTokens: 200, CostMicroUsd: 270, LatencyMs: 900, Success: true},
+		{Purpose: "extract", Model: "m", CostMicroUsd: 0, LatencyMs: 15000, Success: false, ErrorKind: &errKind},
+	} {
+		if err := s.RecordAICall(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u, err := s.AIUsageSince(ctx, monthStart)
+	if err != nil || u.Calls != 2 || u.CostMicroUsd != 270 {
+		t.Fatalf("uso = %+v, err=%v", u, err)
+	}
+	u, err = s.AIUsageSince(ctx, time.Now().Add(time.Hour))
+	if err != nil || u.Calls != 0 || u.CostMicroUsd != 0 {
+		t.Fatalf("uso futuro = %+v, err=%v", u, err)
+	}
+}
+
 func TestHealthCheck(t *testing.T) {
 	s := newStore(t)
 	if s.Name() != "database" {

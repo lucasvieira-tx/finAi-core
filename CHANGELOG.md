@@ -7,6 +7,11 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 ## [Não lançado]
 ### Adicionado
 - ADR 0008 (uso da OpenAI) e plano da Fase 3 ([0009](docs/changes/0009-fase-3-plano.md))
+- `internal/ai`: cliente da OpenAI com saída em JSON Schema estrito, timeout, registro de cada
+  chamada com tokens e custo (tabela `ai_calls`, migration `00003`), teto mensal e comando `/uso`
+  ([0010](docs/changes/0010-fase-3-cliente-ia.md))
+- Variáveis `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_PRICE_INPUT_PER_1M`,
+  `OPENAI_PRICE_OUTPUT_PER_1M`, `OPENAI_BASE_URL`, `AI_MONTHLY_BUDGET_USD`, `AI_TIMEOUT`, `AI_ENABLED`
 
 ## [0.3.0] - 2026-12-21 — Fase 2: Bot Telegram + deploy
 Sem migrations novas (rollback para 0.2.0 é seguro).

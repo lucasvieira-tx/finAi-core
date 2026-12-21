@@ -104,3 +104,52 @@ func TestRequiredVars(t *testing.T) {
 		}
 	}
 }
+
+func TestAIDisabledWithoutKey(t *testing.T) {
+	cfg, err := LoadFrom(base(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AIEnabled() || cfg.AIBudgetMicro != 5_000_000 || cfg.AITimeout != 15*time.Second {
+		t.Errorf("sem chave a IA deve ficar desligada, com padrões: %+v", cfg)
+	}
+}
+
+func TestAIEnabledRequiresModelAndPrices(t *testing.T) {
+	_, err := LoadFrom(base(map[string]string{"OPENAI_API_KEY": "sk-x"}))
+	if err == nil {
+		t.Fatal("chave sem modelo/preços deveria falhar")
+	}
+	for _, want := range []string{"OPENAI_MODEL", "OPENAI_PRICE_INPUT_PER_1M", "OPENAI_PRICE_OUTPUT_PER_1M"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("erro não menciona %s: %v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "sk-x") {
+		t.Errorf("erro vazou a chave: %v", err)
+	}
+
+	cfg, err := LoadFrom(base(map[string]string{
+		"OPENAI_API_KEY": "sk-x", "OPENAI_MODEL": "modelo-mini",
+		"OPENAI_PRICE_INPUT_PER_1M": "0.15", "OPENAI_PRICE_OUTPUT_PER_1M": "0,60",
+		"AI_MONTHLY_BUDGET_USD": "2.50",
+	}))
+	if err != nil {
+		t.Fatalf("config válida: %v", err)
+	}
+	if !cfg.AIEnabled() || cfg.AIPriceInputMicro != 150_000 || cfg.AIPriceOutputMicro != 600_000 || cfg.AIBudgetMicro != 2_500_000 {
+		t.Errorf("valores derivados: %+v", cfg)
+	}
+
+	off, _ := LoadFrom(base(map[string]string{"OPENAI_API_KEY": "sk-x", "AI_ENABLED": "false"}))
+	if off.AIEnabled() {
+		t.Error("AI_ENABLED=false deveria desligar mesmo com chave (e sem exigir modelo)")
+	}
+}
+
+func TestAIInvalidBudgetAndTimeout(t *testing.T) {
+	_, err := LoadFrom(base(map[string]string{"AI_MONTHLY_BUDGET_USD": "0", "AI_TIMEOUT": "500ms"}))
+	if err == nil || !strings.Contains(err.Error(), "AI_MONTHLY_BUDGET_USD") || !strings.Contains(err.Error(), "AI_TIMEOUT") {
+		t.Errorf("err = %v", err)
+	}
+}

@@ -92,6 +92,11 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 - `internal/app` — casos de uso (`Ledger`: Add, Statement, Balances, LastCreated, Delete,
   Categories). Recebe um `LedgerStore` (interface) e um relógio injetável; devolve erros de
   negócio (`CategoryNotFoundError`, `ErrNotFound`…) que o transporte traduz em mensagens
+- `internal/ai` — única porta para a OpenAI. `Client.Structured(ctx, ai.Request{Purpose, System,
+  User, SchemaName, Schema}, &out)`: JSON Schema estrito, timeout, registra custo em `ai_calls`,
+  respeita o teto mensal. Trate `ErrDisabled`/`ErrBudgetExceeded`/`ErrUnavailable`/`ErrRefused`/
+  `ErrTruncated`/`ErrInvalidOutput` com mensagem amigável e saída pelos comandos. Custos em
+  micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta
 - `internal/transport/telegram` — bot (long polling). Para um comando novo:
   `d.HandleCommand(telegram.Command{Name, Description, Usage, Handler})`; para botões:
   `d.HandleCallback("prefixo", h)` com `CallbackData` = `"prefixo:dados"` (≤ 64 bytes).
