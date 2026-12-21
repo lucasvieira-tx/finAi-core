@@ -47,6 +47,16 @@ type Category struct {
 	UpdatedAt  time.Time
 }
 
+type CategoryRule struct {
+	ID         int64
+	Kind       string
+	Pattern    string
+	CategoryID int64
+	Hits       int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type ProcessedUpdate struct {
 	UpdateID    int64
 	ProcessedAt time.Time

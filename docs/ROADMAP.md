@@ -8,7 +8,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 0 — Documentação e decisões | ✅ | v0.1.0 |
 | 1 — Fundação | ✅ | v0.2.0 |
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
-| 3 — IA no texto | 🟨 | v0.4.0 |
+| 3 — IA no texto | 🟨 (código pronto; PRs, tag e primeira chamada real com o dono) | v0.4.0 |
 | 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
@@ -59,13 +59,13 @@ Lançamentos por comando já entram **confirmados** (você digitou os dados; nã
 **Objetivo:** mandar "gastei 45,90 no ifood ontem" e confirmar com um toque.
 - ✅ Plano e ADR 0008 aprovados em 2026-12-21
 - ✅ `feat/f3-cliente-ia` ([0010](changes/0010-fase-3-cliente-ia.md))
-- ⬜ `feat/f3-texto-livre`
+- ✅ `feat/f3-texto-livre` ([0011](changes/0011-fase-3-texto-livre.md))
 
 | Branch | Entrega |
 |---|---|
-| `docs/f3-plano` | ADR 0008 e este plano |
-| `feat/f3-cliente-ia` | `internal/ai`: cliente OpenAI (structured outputs, timeout), tabela `ai_calls` com custo por chamada, teto mensal, `AI_ENABLED`, comando `/uso` |
-| `feat/f3-texto-livre` | Extração de lançamento do texto livre; lançamento `pending` + cartão `[✅ Confirmar] [🏷️ Categoria] [❌ Cancelar]`; seletor de categoria por botões (categoria → subcategoria); tabela `category_rules` (aprende com as correções e vale também no `/gasto` sem tag); `VERSION` 0.4.0 |
+| `docs/f3-plano` ✅ | ADR 0008 e este plano |
+| `feat/f3-cliente-ia` ✅ | `internal/ai`: cliente OpenAI (structured outputs, timeout), tabela `ai_calls` com custo por chamada, teto mensal, `AI_ENABLED`, comando `/uso` |
+| `feat/f3-texto-livre` ✅ | Extração de lançamento do texto livre; lançamento `pending` + cartão `[✅ Confirmar] [🏷️ Categoria] [❌ Cancelar]`; seletor de categoria por botões (categoria → subcategoria); tabela `category_rules` (aprende com as correções e vale também no `/gasto` sem tag); `VERSION` 0.4.0 |
 
 **Como vai ficar:**
 ```

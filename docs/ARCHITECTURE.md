@@ -42,10 +42,12 @@ casos de uso com fakes.
 ## Fluxo principal: registrar um gasto por texto
 
 1. O Telegram envia o update e o handler verifica a whitelist e a idempotência (`update_id`)
-2. `app.ParseMessage`: tenta comando estruturado → regras aprendidas → IA (extração)
-3. Cria a transação com `status=pending` e envia o cartão de confirmação com botões
-4. Callback `✅` → `status=confirmed` → verifica orçamento → alerta, se for o caso
-5. Callback `🏷️` com troca de categoria → atualiza e grava `category_rules`
+2. Comando (`/gasto`) → `app.Ledger.Add` confirmado. Texto livre → `app.FreeText.Interpret`:
+   `ai.Client.Structured` (schema estrito) e validação de cada campo no código
+3. Categoria: `#tag` digitada → regra aprendida (`category_rules`) → sugestão da IA → Outros
+4. Texto livre cria a transação com `status=pending` e envia o cartão com botões (`lanc:*`)
+5. Callback `✅` → `status=confirmed` (Fase 4+: verifica orçamento → alerta)
+6. Callback `🏷️` → seletor (raiz → subcategoria) → atualiza e grava `category_rules`
 
 ## Decisões
 

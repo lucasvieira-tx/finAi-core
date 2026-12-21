@@ -1,0 +1,283 @@
+package telegram
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/ai"
+	"github.com/lucasvieira-tx/finAi-core/internal/app"
+)
+
+// Interpreter transforma texto livre em lançamento pendente (implementado por *app.FreeText).
+type Interpreter interface {
+	Interpret(ctx context.Context, text string) (app.TxView, error)
+}
+
+// Botões do lançamento pendente: "lanc:<ação>:<id>[:<categoria>]".
+const (
+	cbPrefix = "lanc"
+	actOK    = "ok"   // confirmar
+	actNo    = "no"   // cancelar
+	actCats  = "cat"  // abrir o seletor (categorias raiz)
+	actRoot  = "root" // abrir as subcategorias de uma raiz
+	actSet   = "set"  // escolher a categoria
+	actBack  = "back" // voltar ao cartão
+)
+
+const freeTextHint = "✍️ Pode escrever normalmente, ex.: <i>gastei 45,90 no ifood ontem</i> ou " +
+	"<i>recebi 1200 do freela</i>. Eu preparo o lançamento e você confirma."
+
+const msgUseCommand = "Enquanto isso, use <code>" + usageExpense + "</code>."
+
+// RegisterFreeText liga o texto livre (com IA) e os botões do lançamento pendente.
+func RegisterFreeText(d *Dispatcher, l Ledger, it Interpreter, loc *time.Location, now func() time.Time) {
+	if now == nil {
+		now = time.Now
+	}
+	h := &freeTextHandlers{it: it, ledgerHandlers: ledgerHandlers{l: l, loc: loc, now: now}}
+	d.HandleText(h.text)
+	d.HandleCallback(cbPrefix, h.callback)
+	d.textHint = freeTextHint
+}
+
+type freeTextHandlers struct {
+	ledgerHandlers
+	it Interpreter
+}
+
+func (h *freeTextHandlers) text(ctx context.Context, c *Ctx) error {
+	v, err := h.it.Interpret(ctx, c.Text)
+	if err != nil {
+		return freeTextError(err)
+	}
+	return c.Reply(ctx, h.pendingReply(v))
+}
+
+// freeTextError traduz os erros do texto livre e da IA em mensagens ao usuário.
+func freeTextError(err error) error {
+	switch {
+	case errors.Is(err, app.ErrNotATransaction):
+		return Userf("Não entendi isso como um gasto ou uma receita. 🤔\n%s\n\nVeja também /ajuda.", freeTextHint)
+	case errors.Is(err, app.ErrMissingAmount):
+		return Userf("Faltou o valor. Mande de novo com ele, ex.: <i>gastei 45,90 no ifood</i>.")
+	case errors.Is(err, app.ErrTextTooLong):
+		return Userf("Mensagem longa demais: escreva até %d caracteres, um lançamento por vez.", app.MaxFreeTextLen)
+	case errors.Is(err, ai.ErrDisabled):
+		return Userf("Para entender texto livre eu preciso da IA, que está desligada. " + msgUseCommand)
+	case errors.Is(err, ai.ErrBudgetExceeded):
+		return Userf("O teto mensal da IA foi atingido (veja /uso). " + msgUseCommand)
+	case errors.Is(err, ai.ErrRefused), errors.Is(err, ai.ErrInvalidOutput):
+		return Userf("Não consegui entender essa mensagem. Tente escrever de outro jeito. " + msgUseCommand)
+	case errors.Is(err, ai.ErrUnavailable), errors.Is(err, ai.ErrTruncated):
+		return Userf("Não consegui falar com a IA agora. Tente de novo em instantes. " + msgUseCommand)
+	}
+	return err
+}
+
+// pendingReply é o cartão do lançamento pendente com os botões de ação.
+func (h *freeTextHandlers) pendingReply(v app.TxView) Reply {
+	id := strconv.FormatInt(v.ID, 10)
+	return Reply{
+		Text: "📝 <b>Confirma este lançamento?</b>\n" + h.card(v),
+		Buttons: [][]Button{{
+			{Text: "✅ Confirmar", Data: cbData(actOK, id)},
+			{Text: "🏷️ Categoria", Data: cbData(actCats, id)},
+			{Text: "❌ Cancelar", Data: cbData(actNo, id)},
+		}},
+	}
+}
+
+func cbData(parts ...string) string { return cbPrefix + ":" + strings.Join(parts, ":") }
+
+func (h *freeTextHandlers) callback(ctx context.Context, c *Ctx) error {
+	parts := strings.Split(strings.TrimPrefix(c.CallbackData, cbPrefix+":"), ":")
+	if len(parts) < 2 {
+		return Userf("Este botão não está mais disponível.")
+	}
+	id, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		return Userf("Este botão não está mais disponível.")
+	}
+	var catID int64
+	if len(parts) > 2 {
+		if catID, err = strconv.ParseInt(parts[2], 10, 64); err != nil {
+			return Userf("Este botão não está mais disponível.")
+		}
+	}
+
+	switch parts[0] {
+	case actOK:
+		return h.confirm(ctx, c, id)
+	case actNo:
+		return h.cancel(ctx, c, id)
+	case actCats:
+		return h.pickRoot(ctx, c, id)
+	case actRoot:
+		return h.pickChild(ctx, c, id, catID)
+	case actSet:
+		return h.setCategory(ctx, c, id, catID)
+	case actBack:
+		v, err := h.pending(ctx, id)
+		if err != nil {
+			return err
+		}
+		return c.Edit(ctx, h.pendingReply(v))
+	}
+	return Userf("Este botão não está mais disponível.")
+}
+
+func (h *freeTextHandlers) confirm(ctx context.Context, c *Ctx, id int64) error {
+	v, err := h.l.Confirm(ctx, id)
+	if err != nil {
+		return pendingError(err)
+	}
+	title := "Despesa registrada"
+	if v.Kind == app.KindIncome {
+		title = "Receita registrada"
+	}
+	if err := c.Edit(ctx, Reply{
+		Text:    fmt.Sprintf("✅ <b>%s</b>\n%s", title, h.card(v)),
+		Buttons: [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + strconv.FormatInt(v.ID, 10)}}},
+	}); err != nil {
+		return err
+	}
+	return c.Answer(ctx, title)
+}
+
+func (h *freeTextHandlers) cancel(ctx context.Context, c *Ctx, id int64) error {
+	v, err := h.pending(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := h.l.Cancel(ctx, id); err != nil {
+		return pendingError(err)
+	}
+	if err := c.Edit(ctx, Reply{Text: "❌ <b>Cancelado</b>\n<s>" + h.card(v) + "</s>"}); err != nil {
+		return err
+	}
+	return c.Answer(ctx, "Cancelado")
+}
+
+// pickRoot mostra as categorias raiz do tipo do lançamento.
+func (h *freeTextHandlers) pickRoot(ctx context.Context, c *Ctx, id int64) error {
+	v, err := h.pending(ctx, id)
+	if err != nil {
+		return err
+	}
+	cats, err := h.l.Categories(ctx, v.Kind)
+	if err != nil {
+		return err
+	}
+	hasChildren := map[int64]bool{}
+	for _, cat := range cats {
+		if cat.ParentID != 0 {
+			hasChildren[cat.ParentID] = true
+		}
+	}
+	ids := strconv.FormatInt(id, 10)
+	var btns []Button
+	for _, cat := range cats {
+		if cat.ParentID != 0 {
+			continue
+		}
+		cid := strconv.FormatInt(cat.ID, 10)
+		if hasChildren[cat.ID] {
+			btns = append(btns, Button{Text: cat.Name + " ›", Data: cbData(actRoot, ids, cid)})
+		} else {
+			btns = append(btns, Button{Text: mark(cat.ID == v.CategoryID) + cat.Name, Data: cbData(actSet, ids, cid)})
+		}
+	}
+	rows := grid(btns, 2)
+	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: cbData(actBack, ids)}})
+	return c.Edit(ctx, Reply{Text: "🏷️ <b>Escolha a categoria</b>\n" + h.card(v), Buttons: rows})
+}
+
+// pickChild mostra a raiz (como "geral") e as suas subcategorias.
+func (h *freeTextHandlers) pickChild(ctx context.Context, c *Ctx, id, rootID int64) error {
+	v, err := h.pending(ctx, id)
+	if err != nil {
+		return err
+	}
+	cats, err := h.l.Categories(ctx, v.Kind)
+	if err != nil {
+		return err
+	}
+	ids := strconv.FormatInt(id, 10)
+	var btns []Button
+	rootName := ""
+	for _, cat := range cats {
+		switch {
+		case cat.ID == rootID && cat.ParentID == 0:
+			rootName = cat.Name
+			btns = append([]Button{{Text: mark(cat.ID == v.CategoryID) + cat.Name + " (geral)", Data: cbData(actSet, ids, strconv.FormatInt(cat.ID, 10))}}, btns...)
+		case cat.ParentID == rootID:
+			btns = append(btns, Button{Text: mark(cat.ID == v.CategoryID) + cat.Name, Data: cbData(actSet, ids, strconv.FormatInt(cat.ID, 10))})
+		}
+	}
+	if rootName == "" {
+		return Userf("Essa categoria não está mais disponível.")
+	}
+	rows := grid(btns, 2)
+	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: cbData(actCats, ids)}})
+	return c.Edit(ctx, Reply{Text: "🏷️ <b>" + html.EscapeString(rootName) + "</b>\n" + h.card(v), Buttons: rows})
+}
+
+func (h *freeTextHandlers) setCategory(ctx context.Context, c *Ctx, id, catID int64) error {
+	v, err := h.l.SetCategory(ctx, id, catID)
+	if errors.Is(err, app.ErrWrongCategory) {
+		return Userf("Essa categoria não está mais disponível.")
+	}
+	if err != nil {
+		return pendingError(err)
+	}
+	if err := c.Edit(ctx, h.pendingReply(v)); err != nil {
+		return err
+	}
+	msg := "Categoria alterada"
+	if app.RulePattern(v.Description) != "" {
+		msg = "Categoria alterada. Vou lembrar disso para \"" + v.Description + "\"."
+	}
+	return c.Answer(ctx, msg)
+}
+
+// pending busca o lançamento e garante que ainda está pendente.
+func (h *freeTextHandlers) pending(ctx context.Context, id int64) (app.TxView, error) {
+	v, err := h.l.Get(ctx, id)
+	if err != nil {
+		return app.TxView{}, pendingError(err)
+	}
+	if !v.Pending() {
+		return app.TxView{}, pendingError(app.ErrNotPending)
+	}
+	return v, nil
+}
+
+func pendingError(err error) error {
+	switch {
+	case errors.Is(err, app.ErrNotFound):
+		return Userf("Esse lançamento foi cancelado ou desfeito.")
+	case errors.Is(err, app.ErrNotPending):
+		return Userf("Esse lançamento já foi confirmado.")
+	}
+	return err
+}
+
+func mark(selected bool) string {
+	if selected {
+		return "✓ "
+	}
+	return ""
+}
+
+func grid(btns []Button, perRow int) [][]Button {
+	var rows [][]Button
+	for i := 0; i < len(btns); i += perRow {
+		rows = append(rows, btns[i:min(i+perRow, len(btns))])
+	}
+	return rows
+}

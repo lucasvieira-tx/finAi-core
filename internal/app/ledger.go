@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -26,8 +27,17 @@ const (
 // Source é a origem de um lançamento.
 type Source string
 
-// SourceCommand: digitado pelo usuário com /gasto ou /receita (entra confirmado).
-const SourceCommand Source = "command"
+// Origens de lançamento.
+const (
+	SourceCommand Source = "command" // /gasto ou /receita (entra confirmado)
+	SourceText    Source = "text"    // texto livre interpretado pela IA (entra pendente)
+)
+
+// Status de um lançamento.
+const (
+	StatusPending   = "pending"
+	StatusConfirmed = "confirmed"
+)
 
 // MaxDescriptionLen limita a descrição (em caracteres).
 const MaxDescriptionLen = 200
@@ -40,6 +50,8 @@ var (
 	ErrNotFound       = errors.New("não encontrado")
 	ErrNoTransactions = errors.New("nenhum lançamento")
 	ErrDescTooLong    = fmt.Errorf("descrição com mais de %d caracteres", MaxDescriptionLen)
+	ErrNotPending     = errors.New("lançamento não está pendente")
+	ErrWrongCategory  = errors.New("categoria inválida para o lançamento")
 )
 
 // CategoryNotFoundError: a #tag informada não corresponde a nenhuma categoria ativa.
@@ -68,6 +80,12 @@ type LedgerStore interface {
 	AccountBalances(ctx context.Context) ([]sqlcgen.AccountBalancesRow, error)
 	GetLastCreatedTransactionID(ctx context.Context) (int64, error)
 	SoftDeleteTransaction(ctx context.Context, id int64) (int64, error)
+	ConfirmTransaction(ctx context.Context, id int64) (int64, error)
+	CancelPendingTransaction(ctx context.Context, id int64) (int64, error)
+	SetPendingTransactionCategory(ctx context.Context, arg sqlcgen.SetPendingTransactionCategoryParams) (int64, error)
+	GetCategoryRule(ctx context.Context, arg sqlcgen.GetCategoryRuleParams) (sqlcgen.GetCategoryRuleRow, error)
+	UpsertCategoryRule(ctx context.Context, arg sqlcgen.UpsertCategoryRuleParams) error
+	TouchCategoryRule(ctx context.Context, id int64) error
 }
 
 // Ledger registra e consulta lançamentos.
@@ -94,7 +112,12 @@ type TxView struct {
 	Account        string
 	Category       string // "" se sem categoria
 	ParentCategory string // "" se a categoria é raiz
+	CategoryID     int64  // 0 se sem categoria
+	Status         string // StatusPending ou StatusConfirmed (vazio nas listas do extrato)
 }
+
+// Pending indica se o lançamento aguarda confirmação.
+func (t TxView) Pending() bool { return t.Status == StatusPending }
 
 // CategoryLabel devolve "Delivery (Alimentação)", "Lazer" ou "Sem categoria".
 func (t TxView) CategoryLabel() string {
@@ -113,11 +136,17 @@ type AddInput struct {
 	Kind        Kind
 	AmountCents int64
 	Description string
-	CategoryTag string // sem "#"; vazio = categoria padrão
+	CategoryTag string // sem "#", digitada pelo usuário; inexistente = erro
 	Source      Source
+
+	// Usados no texto livre:
+	SuggestedTag string    // sugestão da IA; inexistente = ignorada
+	OccurredAt   time.Time // zero = agora
+	Pending      bool      // grava como pendente (aguarda ✅)
 }
 
-// Add registra um lançamento confirmado na conta padrão, agora.
+// Add registra um lançamento na conta padrão. Categoria, nesta ordem: #tag digitada → regra
+// aprendida para a descrição → sugestão da IA → "Outros".
 func (l *Ledger) Add(ctx context.Context, in AddInput) (TxView, error) {
 	desc := strings.Join(strings.Fields(in.Description), " ")
 	if len([]rune(desc)) > MaxDescriptionLen {
@@ -131,19 +160,27 @@ func (l *Ledger) Add(ctx context.Context, in AddInput) (TxView, error) {
 	if err != nil {
 		return TxView{}, fmt.Errorf("app: conta padrão: %w", err)
 	}
-	catID, err := l.resolveCategory(ctx, in.Kind, in.CategoryTag)
+	catID, err := l.categoryFor(ctx, in.Kind, desc, in.CategoryTag, in.SuggestedTag)
 	if err != nil {
 		return TxView{}, err
+	}
+	at := in.OccurredAt
+	if at.IsZero() {
+		at = l.now()
+	}
+	status := StatusConfirmed
+	if in.Pending {
+		status = StatusPending
 	}
 
 	tx, err := l.store.CreateTransaction(ctx, sqlcgen.CreateTransactionParams{
 		Kind:        string(in.Kind),
 		AmountCents: in.AmountCents,
 		Description: desc,
-		OccurredAt:  l.now().UTC(),
+		OccurredAt:  at.UTC(),
 		AccountID:   acc.ID,
 		CategoryID:  catID,
-		Status:      "confirmed",
+		Status:      status,
 		Source:      string(in.Source),
 	})
 	if err != nil {
@@ -161,7 +198,81 @@ func (l *Ledger) Get(ctx context.Context, id int64) (TxView, error) {
 	if err != nil {
 		return TxView{}, fmt.Errorf("app: lendo lançamento: %w", err)
 	}
-	return view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.CategoryName, r.ParentCategoryName), nil
+	v := view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.CategoryName, r.ParentCategoryName)
+	v.Status = r.Status
+	if r.CategoryID != nil {
+		v.CategoryID = *r.CategoryID
+	}
+	return v, nil
+}
+
+// Confirm confirma um lançamento pendente. ErrNotFound se foi cancelado; ErrNotPending se já
+// estava confirmado.
+func (l *Ledger) Confirm(ctx context.Context, id int64) (TxView, error) {
+	n, err := l.store.ConfirmTransaction(ctx, id)
+	if err != nil {
+		return TxView{}, fmt.Errorf("app: confirmando lançamento: %w", err)
+	}
+	if n == 0 {
+		return TxView{}, l.whyNotPending(ctx, id)
+	}
+	return l.Get(ctx, id)
+}
+
+// Cancel descarta um lançamento pendente (exclusão lógica).
+func (l *Ledger) Cancel(ctx context.Context, id int64) error {
+	n, err := l.store.CancelPendingTransaction(ctx, id)
+	if err != nil {
+		return fmt.Errorf("app: cancelando lançamento: %w", err)
+	}
+	if n == 0 {
+		return l.whyNotPending(ctx, id)
+	}
+	return nil
+}
+
+// SetCategory troca a categoria de um lançamento pendente e aprende a regra
+// "descrição → categoria" para os próximos.
+func (l *Ledger) SetCategory(ctx context.Context, id, categoryID int64) (TxView, error) {
+	v, err := l.Get(ctx, id)
+	if err != nil {
+		return TxView{}, err
+	}
+	if !v.Pending() {
+		return TxView{}, ErrNotPending
+	}
+	cats, err := l.store.ListActiveCategories(ctx, string(v.Kind))
+	if err != nil {
+		return TxView{}, fmt.Errorf("app: categorias: %w", err)
+	}
+	if !slices.ContainsFunc(cats, func(c sqlcgen.Category) bool { return c.ID == categoryID }) {
+		return TxView{}, ErrWrongCategory
+	}
+	n, err := l.store.SetPendingTransactionCategory(ctx, sqlcgen.SetPendingTransactionCategoryParams{ID: id, CategoryID: &categoryID})
+	if err != nil {
+		return TxView{}, fmt.Errorf("app: trocando categoria: %w", err)
+	}
+	if n == 0 {
+		return TxView{}, l.whyNotPending(ctx, id)
+	}
+	if pattern := RulePattern(v.Description); pattern != "" {
+		err := l.store.UpsertCategoryRule(ctx, sqlcgen.UpsertCategoryRuleParams{Kind: string(v.Kind), Pattern: pattern, CategoryID: categoryID})
+		if err != nil {
+			return TxView{}, fmt.Errorf("app: gravando regra: %w", err)
+		}
+	}
+	return l.Get(ctx, id)
+}
+
+func (l *Ledger) whyNotPending(ctx context.Context, id int64) error {
+	v, err := l.Get(ctx, id)
+	if err != nil {
+		return err // ErrNotFound: cancelado ou desfeito
+	}
+	if !v.Pending() {
+		return ErrNotPending
+	}
+	return fmt.Errorf("app: lançamento %d mudou durante a operação", id)
 }
 
 // Statement devolve uma página do extrato (page começa em 0) e se há páginas mais antigas.
@@ -235,9 +346,11 @@ func (l *Ledger) Delete(ctx context.Context, id int64) error {
 
 // CategoryInfo descreve uma categoria para listagem.
 type CategoryInfo struct {
-	Name   string
-	Parent string // "" se raiz
-	Tag    string // como usar no comando, sem "#"
+	ID       int64
+	ParentID int64 // 0 se raiz
+	Name     string
+	Parent   string // "" se raiz
+	Tag      string // como usar no comando, sem "#"
 }
 
 // Categories lista as categorias ativas de um tipo: cada raiz seguida das suas subcategorias.
@@ -259,29 +372,50 @@ func (l *Ledger) Categories(ctx context.Context, kind Kind) ([]CategoryInfo, err
 	}
 	var out []CategoryInfo
 	for _, r := range roots {
-		out = append(out, CategoryInfo{Name: r.Name, Tag: Tag(r.Name)})
+		out = append(out, CategoryInfo{ID: r.ID, Name: r.Name, Tag: Tag(r.Name)})
 		for _, ch := range children[r.ID] {
-			out = append(out, CategoryInfo{Name: ch.Name, Parent: r.Name, Tag: Tag(ch.Name)})
+			out = append(out, CategoryInfo{ID: ch.ID, ParentID: r.ID, Name: ch.Name, Parent: r.Name, Tag: Tag(ch.Name)})
 		}
 	}
 	return out, nil
 }
 
-func (l *Ledger) resolveCategory(ctx context.Context, kind Kind, tag string) (*int64, error) {
+func (l *Ledger) categoryFor(ctx context.Context, kind Kind, desc, tag, suggested string) (*int64, error) {
 	cats, err := l.store.ListActiveCategories(ctx, string(kind))
 	if err != nil {
 		return nil, fmt.Errorf("app: categorias: %w", err)
 	}
-
-	if tag == "" {
-		for _, c := range cats {
-			if c.ParentID == nil && c.Name == DefaultCategoryName {
-				return &c.ID, nil
-			}
-		}
-		return nil, nil // sem "Outros" (arquivada?): fica sem categoria
+	if tag != "" {
+		return matchTag(cats, kind, tag)
 	}
 
+	if pattern := RulePattern(desc); pattern != "" {
+		rule, err := l.store.GetCategoryRule(ctx, sqlcgen.GetCategoryRuleParams{Kind: string(kind), Pattern: pattern})
+		switch {
+		case err == nil:
+			if err := l.store.TouchCategoryRule(ctx, rule.ID); err != nil {
+				return nil, fmt.Errorf("app: regra: %w", err)
+			}
+			return &rule.CategoryID, nil
+		case !errors.Is(err, pgx.ErrNoRows):
+			return nil, fmt.Errorf("app: regra: %w", err)
+		}
+	}
+
+	if suggested != "" {
+		if id, err := matchTag(cats, kind, suggested); err == nil {
+			return id, nil
+		}
+	}
+	for _, c := range cats {
+		if c.ParentID == nil && c.Name == DefaultCategoryName {
+			return &c.ID, nil
+		}
+	}
+	return nil, nil // sem "Outros" (arquivada?): fica sem categoria
+}
+
+func matchTag(cats []sqlcgen.Category, kind Kind, tag string) (*int64, error) {
 	want := Tag(tag)
 	names := map[int64]string{}
 	for _, c := range cats {
@@ -310,6 +444,27 @@ func (l *Ledger) resolveCategory(ctx context.Context, kind Kind, tag string) (*i
 		amb.Matches = append(amb.Matches, names[*c.ParentID]+" › "+c.Name)
 	}
 	return nil, amb
+}
+
+// RulePattern normaliza uma descrição para as regras aprendidas: minúsculas, sem acento, só
+// letras, dígitos e um espaço entre as palavras. "  iFood  Lanche!" → "ifood lanche".
+func RulePattern(desc string) string {
+	var b strings.Builder
+	space := false
+	for _, r := range strings.ToLower(desc) {
+		r = unaccent(r)
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space = false
+			b.WriteRune(r)
+		default:
+			space = true
+		}
+	}
+	return b.String()
 }
 
 // Tag normaliza um nome de categoria para uso como #tag: minúsculo, sem acentos, só letras e

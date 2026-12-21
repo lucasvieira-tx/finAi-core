@@ -15,6 +15,8 @@ Não há dashboard web. Roda em Docker numa VPS.
 
 - **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
 - Fase 2 concluída (v0.3.0): bot com /gasto, /receita, /saldo, /extrato, /desfazer, /categorias; deploy via GHCR (`deploy/README.md`).
+- Fase 3 (v0.4.0): IA no texto livre → lançamento pendente + cartão de confirmação; seletor de
+  categoria; regras aprendidas (`category_rules`); `/uso` com custo e teto mensal da IA.
 
 ## Onde está cada coisa
 
@@ -97,6 +99,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   respeita o teto mensal. Trate `ErrDisabled`/`ErrBudgetExceeded`/`ErrUnavailable`/`ErrRefused`/
   `ErrTruncated`/`ErrInvalidOutput` com mensagem amigável e saída pelos comandos. Custos em
   micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta
+- `internal/app/freetext.go` — `FreeText.Interpret`: prompt + schema + validação de cada campo da
+  IA → `Ledger.Add` com `Pending: true`. Categoria: `#tag` digitada → regra aprendida → sugestão da
+  IA → Outros. Pendentes saem do saldo/extrato/`/desfazer`; `Confirm`/`Cancel`/`SetCategory`
 - `internal/transport/telegram` — bot (long polling). Para um comando novo:
   `d.HandleCommand(telegram.Command{Name, Description, Usage, Handler})`; para botões:
   `d.HandleCallback("prefixo", h)` com `CallbackData` = `"prefixo:dados"` (≤ 64 bytes).

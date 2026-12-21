@@ -114,7 +114,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 		log.Info("IA desligada (sem OPENAI_API_KEY ou AI_ENABLED=false)")
 	}
 
-	telegram.RegisterLedger(dispatcher, app.NewLedger(store, nil), cfg.Location, nil)
+	ledger := app.NewLedger(store, nil)
+	telegram.RegisterLedger(dispatcher, ledger, cfg.Location, nil)
+	telegram.RegisterFreeText(dispatcher, ledger, app.NewFreeText(ledger, aiClient, cfg.Location, nil), cfg.Location, nil)
 	telegram.RegisterUsage(dispatcher, aiClient)
 	telegram.RegisterBasic(dispatcher, version.Version)
 
