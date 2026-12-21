@@ -5,6 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [0.8.0] - 2026-12-21 — Fase 7: orçamentos e recorrências
+Migrations novas: `00007` (`job_runs`), `00008` (`budgets`, `budget_alerts`) e `00009`
+(`recurrences`, `transactions.recurrence_id`). Rollback para 0.7.0 é seguro: o que é novo fica
+sem uso.
+
 ### Adicionado
 - ADR 0015 (orçamentos, recorrências e agendador próprio), aceita, e plano da Fase 7
   ([0027](docs/changes/0027-fase-7-plano.md))
@@ -18,6 +24,11 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   (⏸️/▶️/🗑️). No dia, às `RECURRING_AT`, o lançamento chega pendente com "Foi pago?"; sem
   duplicar e recuperando até 3 ocorrências perdidas (migration `00009`)
   ([0030](docs/changes/0030-fase-7-recorrencias.md))
+- Resumo semanal (domingo, `WEEKLY_SUMMARY_AT`, sem IA): semana vs. anterior, top 3 categorias,
+  orçamentos acima de 80%, pendentes, recorrências dos próximos 7 dias e 📋 Lançamentos da
+  semana. Resumo mensal (dia 1, `MONTHLY_SUMMARY_AT`): o `/relatorio` do mês anterior e o
+  fechamento dos orçamentos. `WEEKLY_SUMMARY_ENABLED`/`MONTHLY_SUMMARY_ENABLED`
+  ([0031](docs/changes/0031-fase-7-resumos.md))
 
 ## [0.7.0] - 2026-12-21 — Fase 6: consultas e relatórios
 Sem migration nova. Rollback para 0.6.0 é seguro.

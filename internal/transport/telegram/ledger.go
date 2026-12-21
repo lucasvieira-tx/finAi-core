@@ -64,6 +64,9 @@ type Ledger interface {
 	ResumeRecurrence(ctx context.Context, id int64) (app.Recurrence, error)
 	DeleteRecurrence(ctx context.Context, id int64) error
 	RunRecurrences(ctx context.Context) ([]app.RecurringRun, error)
+
+	WeekSummary(ctx context.Context) (app.WeekSummary, error)
+	CloseBudgets(ctx context.Context, p app.Period) (app.BudgetClose, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -103,6 +106,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	registerRecurrences(d, h)
 
 	d.HandleCallback("extrato", h.statementPage)
+	d.HandleCallback("extnovo", h.statementNew)
 	d.HandleCallback("desfazer", h.undo)
 	d.HandleCallback(anxPrefix, h.attachment)
 }
@@ -336,6 +340,20 @@ func (h *ledgerHandlers) statementPage(ctx context.Context, c *Ctx) error {
 		return err
 	}
 	return c.Edit(ctx, r)
+}
+
+// statementNew é o extrato filtrado numa mensagem nova ("extnovo:<pág>:<filtro>"), para botões
+// em mensagens que não devem ser trocadas, como o resumo semanal.
+func (h *ledgerHandlers) statementNew(ctx context.Context, c *Ctx) error {
+	q, ok := h.parseStmtQuery(c, strings.TrimPrefix(c.CallbackData, "extnovo:"))
+	if !ok {
+		return Userf(MsgStaleButton)
+	}
+	r, _, err := h.statementView(ctx, q)
+	if err != nil {
+		return err
+	}
+	return c.Reply(ctx, r)
 }
 
 // statementView monta a página do extrato (linhas numeradas) e devolve os lançamentos dela.

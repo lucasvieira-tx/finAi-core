@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/scheduler"
 )
 
 func TestRunAllCancelsOthersOnError(t *testing.T) {
@@ -30,5 +32,25 @@ func TestRunAllNoError(t *testing.T) {
 	wait := func(ctx context.Context) error { <-ctx.Done(); return nil }
 	if err := runAll(ctx, wait, wait); err != nil {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestUntilNext(t *testing.T) {
+	for _, c := range []struct {
+		at   scheduler.Clock
+		h    int
+		want time.Duration
+	}{
+		{scheduler.Clock{Hour: 20}, 12, 16 * time.Hour},              // domingo 20h → segunda 12h
+		{scheduler.Clock{Hour: 9}, 48, 63 * time.Hour},               // dia 1 9h → fim do dia 3
+		{scheduler.Clock{Hour: 23, Minute: 30}, 0, 30 * time.Minute}, // mínimo
+	} {
+		got := untilNext(c.at, c.h)
+		if c.want < time.Hour {
+			c.want = time.Hour
+		}
+		if got != c.want {
+			t.Errorf("untilNext(%s, %d) = %s, quer %s", c.at, c.h, got, c.want)
+		}
 	}
 }

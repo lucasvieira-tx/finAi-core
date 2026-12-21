@@ -72,6 +72,11 @@ type Config struct {
 	SchedulerEnabled bool `env:"SCHEDULER_ENABLED" envDefault:"true"`
 	// RecurringAt é o horário (HH:MM, no fuso) em que as recorrências do dia viram pendentes.
 	RecurringAt scheduler.Clock `env:"RECURRING_AT" envDefault:"08:00"`
+	// Resumo semanal (domingo) e mensal (dia 1), com o horário de cada um (HH:MM, no fuso).
+	WeeklySummaryEnabled  bool            `env:"WEEKLY_SUMMARY_ENABLED" envDefault:"true"`
+	WeeklySummaryAt       scheduler.Clock `env:"WEEKLY_SUMMARY_AT" envDefault:"20:00"`
+	MonthlySummaryEnabled bool            `env:"MONTHLY_SUMMARY_ENABLED" envDefault:"true"`
+	MonthlySummaryAt      scheduler.Clock `env:"MONTHLY_SUMMARY_AT" envDefault:"09:00"`
 
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`

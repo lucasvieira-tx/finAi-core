@@ -54,7 +54,7 @@ func (h *reportHandlers) command(ctx context.Context, c *Ctx) error {
 	case err != nil:
 		return queryError(err)
 	}
-	return h.send(ctx, c, p)
+	return h.send(ctx, c, p, "")
 }
 
 // reportData é o dado do botão: "aamm".
@@ -75,11 +75,27 @@ func (h *reportHandlers) callback(ctx context.Context, c *Ctx) error {
 		return Userf("Esse mês ainda não começou.")
 	}
 	_ = c.Answer(ctx, "Gerando o relatório…")
-	return h.send(ctx, c, app.MonthPeriod(first, now, loc))
+	return h.send(ctx, c, app.MonthPeriod(first, now, loc), "")
 }
 
-// send envia o texto e, depois, os dois gráficos. Um gráfico que falha não impede o resto.
-func (h *reportHandlers) send(ctx context.Context, c *Ctx, p app.Period) error {
+// outbox é para onde vai o relatório: a conversa (*Ctx) ou uma notificação (resumo mensal).
+type outbox interface {
+	Reply(ctx context.Context, r Reply) error
+	SendPhoto(ctx context.Context, p Photo) (string, error)
+}
+
+// notifyBox manda para o dono, sem uma mensagem a que responder.
+type notifyBox struct{ d *Dispatcher }
+
+func (n notifyBox) Reply(ctx context.Context, r Reply) error { return n.d.Notify(ctx, r) }
+
+func (n notifyBox) SendPhoto(ctx context.Context, p Photo) (string, error) {
+	return "", n.d.NotifyPhoto(ctx, p)
+}
+
+// send envia o texto (com extra no fim) e, depois, os dois gráficos. Um gráfico que falha não
+// impede o resto.
+func (h *reportHandlers) send(ctx context.Context, c outbox, p app.Period, extra string) error {
 	rep, err := h.r.Report(ctx, p)
 	if err != nil {
 		return ledgerError(err)
@@ -95,7 +111,7 @@ func (h *reportHandlers) send(ctx context.Context, c *Ctx, p app.Period) error {
 	default:
 		insights, insightsErr = app.Insights(ctx, h.ai, rep, now, loc)
 	}
-	if err := c.Reply(ctx, Reply{Text: reportText(rep, insights, insightsErr, now, loc)}); err != nil {
+	if err := c.Reply(ctx, Reply{Text: reportText(rep, insights, insightsErr, now, loc) + extra}); err != nil {
 		return err
 	}
 

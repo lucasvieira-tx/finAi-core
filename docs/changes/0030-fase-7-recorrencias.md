@@ -1,7 +1,7 @@
 # 0030 — Recorrências: contas fixas que chegam para confirmar no dia
 
 - **Fase:** 7
-- **Versão:** 0.8.0 (em andamento)
+- **Versão:** 0.8.0
 - **Branch:** `feat/f7-recorrencias`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0015 (§1 e §3)
