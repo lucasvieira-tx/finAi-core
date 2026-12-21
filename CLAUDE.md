@@ -14,7 +14,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 ## Estado atual
 
 - **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
-- Fase 1 em andamento: esqueleto Go, PostgreSQL, migrations e Docker prontos; falta o CI.
+- Fase 1 concluída: esqueleto Go, PostgreSQL, migrations, Docker e CI. Ainda não há bot nem regra de negócio.
 
 ## Onde está cada coisa
 
@@ -71,6 +71,8 @@ make sqlc     # regenera internal/store/postgres/sqlcgen após editar queries/*.
 make migration name=descricao   # novo arquivo em migrations/
 make migrate-up | migrate-down | migrate-status
 ```
+
+O CI (`.github/workflows/ci.yml`) roda lint, testes, `sqlc diff` e build da imagem em todo PR.
 
 Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`).
 

@@ -4,7 +4,8 @@ Assistente financeiro pessoal no **Telegram**. Mande "gastei 45 no ifood", um á
 comprovante: a IA entende, sugere a categoria e você confirma com um toque. Saldo, orçamentos,
 recorrências e relatórios (gráficos, CSV, PDF), tudo pelo chat.
 
-> 🚧 **Status:** Fase 0 (documentação). Ainda não há código executável. Veja o [roadmap](docs/ROADMAP.md).
+> 🚧 **Status:** Fase 1 (fundação) concluída: app Go + PostgreSQL + Docker + CI. O bot chega na
+> Fase 2. Veja o [roadmap](docs/ROADMAP.md).
 
 ## Como vai funcionar
 
@@ -33,4 +34,12 @@ Go · Telegram Bot API · OpenAI · PostgreSQL · Docker Compose · VPS
 
 ## Como rodar
 
-_(Disponível a partir da Fase 1.)_
+Requisitos: Docker com Compose. Para desenvolver: Go 1.27+, `golangci-lint` v2 e `sqlc`.
+
+```bash
+cp .env.example .env     # troque POSTGRES_PASSWORD (e a mesma senha em DATABASE_URL)
+make up                  # sobe app + PostgreSQL
+curl localhost:8080/healthz
+```
+
+Desenvolvimento: `make help` lista todos os comandos (`make test`, `make lint`, `make run`…).

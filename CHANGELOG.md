@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [0.2.0] - 2026-12-21 — Fase 1: Fundação
 ### Adicionado
 - Esqueleto do app em Go 1.27: entrypoint `cmd/finai`, config por env com validação,
   logger JSON com mascaramento de segredos, `GET /healthz`, encerramento limpo
@@ -18,6 +20,11 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - `/healthz` passa a verificar o banco
 - `Dockerfile` (distroless, não-root) e `docker-compose.yml` (app + Postgres 17)
 - Testes de integração com banco real (testcontainers ou `TEST_DATABASE_URL`)
+- CI no GitHub Actions: lint, testes com Postgres real, `sqlc diff` e build da imagem
+  ([0004](docs/changes/0004-fase-1-ci.md))
+
+### Alterado
+- Go 1.18 → **1.27.5** (ADR 0005)
 
 ## [0.1.0] - 2026-12-21 — Fase 0: Documentação
 ### Adicionado
