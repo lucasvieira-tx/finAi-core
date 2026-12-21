@@ -305,6 +305,13 @@ func (l *Ledger) Transfer(ctx context.Context, cents int64, fromRef, toRef, desc
 	if err != nil {
 		return TxView{}, err
 	}
+	return l.transfer(ctx, cents, from, to, desc)
+}
+
+func (l *Ledger) transfer(ctx context.Context, cents int64, from, to Account, desc string) (TxView, error) {
+	if cents <= 0 {
+		return TxView{}, errors.New("app: valor deve ser positivo")
+	}
 	if from.ID == to.ID {
 		return TxView{}, ErrSameAccount
 	}

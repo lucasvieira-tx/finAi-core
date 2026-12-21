@@ -14,6 +14,7 @@ SELECT * FROM transactions WHERE id = $1 AND deleted_at IS NULL;
 -- Extrato: lançamentos confirmados mais recentes primeiro, com nomes de conta e categoria.
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
+    t.installment_n, t.installment_total,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -23,14 +24,17 @@ JOIN accounts a ON a.id = t.account_id
 LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN categories p ON p.id = c.parent_id
-WHERE t.deleted_at IS NULL AND t.status = 'confirmed'
+-- Parcelas futuras ficam de fora até a data delas (aparecem no /fatura).
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
 ORDER BY t.occurred_at DESC, t.id DESC
 LIMIT $1 OFFSET $2;
 
 -- name: GetTransactionView :one
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
-    t.category_id, t.account_id,
+    t.category_id, t.account_id, t.installment_group_id, t.installment_n, t.installment_total,
+    COALESCE((SELECT SUM(g.amount_cents) FROM transactions g
+              WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL), 0)::BIGINT AS group_total_cents,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -51,21 +55,42 @@ ORDER BY created_at DESC, id DESC
 LIMIT 1;
 
 -- name: SoftDeleteTransaction :execrows
+-- Exclui o lançamento e, se for parcela, todo o parcelamento.
 UPDATE transactions SET deleted_at = now(), updated_at = now()
-WHERE id = $1 AND deleted_at IS NULL;
+WHERE deleted_at IS NULL AND (transactions.id = sqlc.arg(id) OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = sqlc.arg(id)));
+
+-- As operações em pendentes valem para o lançamento e todo o parcelamento dele.
 
 -- name: ConfirmTransaction :execrows
 UPDATE transactions SET status = 'confirmed', updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;
+WHERE status = 'pending' AND deleted_at IS NULL AND (transactions.id = sqlc.arg(id) OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = sqlc.arg(id)));
 
 -- name: CancelPendingTransaction :execrows
 UPDATE transactions SET deleted_at = now(), updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;
+WHERE status = 'pending' AND deleted_at IS NULL AND (transactions.id = sqlc.arg(id) OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = sqlc.arg(id)));
 
 -- name: SetPendingTransactionCategory :execrows
-UPDATE transactions SET category_id = $2, updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;
+UPDATE transactions SET category_id = sqlc.arg(category_id), updated_at = now()
+WHERE status = 'pending' AND deleted_at IS NULL AND (transactions.id = sqlc.arg(id) OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = sqlc.arg(id)));
 
 -- name: SetPendingTransactionAccount :execrows
-UPDATE transactions SET account_id = $2, updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL AND kind <> 'transfer';
+UPDATE transactions SET account_id = sqlc.arg(account_id), updated_at = now()
+WHERE status = 'pending' AND deleted_at IS NULL AND kind <> 'transfer' AND (transactions.id = sqlc.arg(id) OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = sqlc.arg(id)));
+
+-- name: CreateInstallment :one
+INSERT INTO transactions (
+    kind, amount_cents, description, occurred_at, account_id, category_id,
+    status, source, installment_group_id, installment_n, installment_total
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+)
+RETURNING *;
+
+-- name: CardPeriodTotal :one
+-- Total de uma fatura: despesas menos receitas (estornos) do cartão no período [de, até).
+SELECT COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_cents
+                         WHEN kind = 'income'  THEN -amount_cents
+                         ELSE 0 END), 0)::BIGINT AS total_cents
+FROM transactions
+WHERE account_id = $1 AND deleted_at IS NULL AND status = 'confirmed'
+  AND occurred_at >= sqlc.arg(from_at) AND occurred_at < sqlc.arg(to_at);

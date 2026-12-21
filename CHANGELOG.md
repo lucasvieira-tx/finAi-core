@@ -15,10 +15,15 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - `/contas` (criar conta ou cartão, renomear, saldo inicial, dias do cartão, conta padrão,
   arquivar), `@conta` no `/gasto`/`/receita`, conta pelo texto livre, botão 🏦 Conta,
   `/transferir` ([0015](docs/changes/0015-fase-4-contas.md))
+- Compras parceladas (`/gasto 3000 tv 10x @nubank` e pelo texto livre), `/fatura` (fechada,
+  aberta, próxima, a pagar) e `/pagar` (transferência para o cartão)
+  ([0016](docs/changes/0016-fase-4-cartao.md))
 
 ### Alterado
 - `/saldo` mostra os cartões separados, com o valor a pagar; o total soma só as contas
-- A IA recebe também os nomes das contas (ADR 0010 §6)
+- A IA recebe também os nomes das contas (ADR 0010 §6) e o número de parcelas
+- Confirmar, cancelar, desfazer e trocar categoria/conta agem em todas as parcelas da compra
+- Parcelas com data futura só aparecem no extrato e no saldo quando chega o dia
 
 ## [0.4.0] - 2026-12-21 — Fase 3: IA no texto
 Migrations novas `00003` (`ai_calls`) e `00004` (`category_rules`). Rollback para 0.3.0 é seguro:

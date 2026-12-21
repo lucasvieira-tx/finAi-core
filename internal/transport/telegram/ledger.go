@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -41,6 +42,8 @@ type Ledger interface {
 	ArchiveAccount(ctx context.Context, id int64) error
 	Transfer(ctx context.Context, cents int64, fromRef, toRef, desc string) (app.TxView, error)
 	SetPendingAccount(ctx context.Context, id, accountID int64) (app.TxView, error)
+	Bills(ctx context.Context, accountID int64) (app.CardBills, error)
+	PayBill(ctx context.Context, cardID, fromID, cents int64) (app.TxView, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -72,6 +75,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	d.HandleCommand(Command{Name: "desfazer", Description: "Desfaz o último lançamento", Handler: h.undoPrompt})
 	registerCategories(d, l)
 	registerAccounts(d, l, h)
+	registerCards(d, l, h)
 
 	d.HandleCallback("extrato", h.statementPage)
 	d.HandleCallback("desfazer", h.undo)
@@ -79,13 +83,16 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 
 // ---- /gasto e /receita ----
 
-// addArgs são os argumentos de /gasto e /receita: "<valor> [descrição] [#categoria] [@conta]".
+// addArgs são os argumentos de /gasto e /receita: "<valor> [descrição] [#categoria] [@conta] [10x]".
 type addArgs struct {
 	cents int64
 	desc  string
 	tag   string
 	acc   string
+	n     int // parcelas (0 = à vista)
 }
+
+var installmentsRe = regexp.MustCompile(`^(?i)(\d{1,2})x$`)
 
 func parseAddArgs(args, usage string) (addArgs, error) {
 	tokens := strings.Fields(args)
@@ -106,6 +113,16 @@ func parseAddArgs(args, usage string) (addArgs, error) {
 	out.cents = cents
 	var words []string
 	for _, tok := range tokens[1:] {
+		if m := installmentsRe.FindStringSubmatch(tok); m != nil {
+			if out.n != 0 {
+				return addArgs{}, Userf("Use só um parcelamento por lançamento (ex.: 10x).")
+			}
+			out.n, _ = strconv.Atoi(m[1])
+			if out.n < 2 {
+				out.n = 0
+			}
+			continue
+		}
 		if strings.HasPrefix(tok, "@") && len(tok) > 1 {
 			if out.acc != "" {
 				return addArgs{}, Userf("Use só uma @conta por lançamento.")
@@ -148,7 +165,7 @@ func (h *ledgerHandlers) add(kind app.Kind, usage string) HandlerFunc {
 		if err != nil {
 			return err
 		}
-		v, err := h.l.Add(ctx, app.AddInput{Kind: kind, AmountCents: a.cents, Description: a.desc, CategoryTag: a.tag, AccountRef: a.acc, Source: app.SourceCommand})
+		v, err := h.l.Add(ctx, app.AddInput{Kind: kind, AmountCents: a.cents, Description: a.desc, CategoryTag: a.tag, AccountRef: a.acc, Installments: a.n, Source: app.SourceCommand})
 		if err != nil {
 			return ledgerError(err)
 		}
@@ -157,7 +174,7 @@ func (h *ledgerHandlers) add(kind app.Kind, usage string) HandlerFunc {
 			title = "Receita registrada"
 		}
 		return c.Reply(ctx, Reply{
-			Text:    fmt.Sprintf("✅ <b>%s</b>\n%s", title, h.card(v)),
+			Text:    fmt.Sprintf("✅ <b>%s</b>\n%s%s", title, h.card(v), h.billHint(ctx, v)),
 			Buttons: [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + strconv.FormatInt(v.ID, 10)}}},
 		})
 	}
@@ -179,6 +196,8 @@ func ledgerError(err error) error {
 			html.EscapeString(amb.Tag), html.EscapeString(strings.Join(amb.Matches, ", ")))
 	case errors.Is(err, app.ErrDescTooLong):
 		return Userf("A descrição pode ter no máximo %d caracteres.", app.MaxDescriptionLen)
+	case errors.Is(err, app.ErrInstallments):
+		return Userf("Parcelamento só para despesas, de 2 a %d vezes (ex.: <code>/gasto 3000 tv 10x @nubank</code>).", app.MaxInstallments)
 	}
 	return accountError(err)
 }
@@ -264,6 +283,9 @@ func (h *ledgerHandlers) statementReply(ctx context.Context, page int) (Reply, e
 	for _, t := range txs {
 		fmt.Fprintf(&b, "<code>%s</code> %s %s · %s", h.shortDate(t.OccurredAt), emoji(t.Kind),
 			money.Format(t.AmountCents), html.EscapeString(t.CategoryLabel()))
+		if t.Installment() {
+			fmt.Fprintf(&b, " (%d/%d)", t.InstallmentN, t.InstallmentTotal)
+		}
 		if t.Description != "" {
 			fmt.Fprintf(&b, " — %s", html.EscapeString(t.Description))
 		}
@@ -344,8 +366,42 @@ func (h *ledgerHandlers) card(v app.TxView) string {
 		acc += " → " + html.EscapeString(v.ToAccount)
 	}
 	line2 = append(line2, acc, h.when(v.OccurredAt))
-	return fmt.Sprintf("%s <b>%s</b> · %s\n%s", emoji(v.Kind), money.Format(v.AmountCents),
+	return fmt.Sprintf("%s %s · %s\n%s", emoji(v.Kind), amountText(v),
 		html.EscapeString(v.CategoryLabel()), strings.Join(line2, " · "))
+}
+
+// amountText: "<b>R$ 45,90</b>", "<b>R$ 1.000,00</b> em 3x de R$ 333,33 (1ª R$ 333,34)" (com o
+// total do parcelamento) ou "<b>R$ 333,33</b> (2/3)" (parcela avulsa, no extrato).
+func amountText(v app.TxView) string {
+	if !v.Installment() {
+		return "<b>" + money.Format(v.AmountCents) + "</b>"
+	}
+	if v.GroupTotalCents == 0 {
+		return fmt.Sprintf("<b>%s</b> (%d/%d)", money.Format(v.AmountCents), v.InstallmentN, v.InstallmentTotal)
+	}
+	parts := app.SplitInstallments(v.GroupTotalCents, v.InstallmentTotal)
+	s := fmt.Sprintf("<b>%s</b> em %dx de %s", money.Format(v.GroupTotalCents), v.InstallmentTotal, money.Format(parts[len(parts)-1]))
+	if parts[0] != parts[len(parts)-1] {
+		s += " (1ª " + money.Format(parts[0]) + ")"
+	}
+	return s
+}
+
+// billHint: "\n💳 Cai na fatura que fecha 05/01" para compras no cartão ("1ª parcela na…").
+func (h *ledgerHandlers) billHint(ctx context.Context, v app.TxView) string {
+	if v.Kind != app.KindExpense || v.AccountID == 0 {
+		return ""
+	}
+	a, err := h.l.Account(ctx, v.AccountID)
+	if err != nil || !a.IsCard() {
+		return ""
+	}
+	b := a.BillFor(v.OccurredAt, h.loc)
+	what := "Cai na fatura"
+	if v.Installment() {
+		what = "1ª parcela na fatura"
+	}
+	return fmt.Sprintf("\n💳 %s que fecha %s", what, b.Closing.Format("02/01"))
 }
 
 func emoji(k app.Kind) string {
