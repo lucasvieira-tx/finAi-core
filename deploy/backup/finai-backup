@@ -102,6 +102,9 @@ upload() {
 	rclone copy --no-traverse "$1" "$BACKUP_REMOTE/daily" || return 1
 	case "$2" in *-01) rclone copy --no-traverse "$1" "$BACKUP_REMOTE/monthly" || return 1 ;; esac
 	rclone delete --min-age "$((BACKUP_REMOTE_DAILY + 1))d" "$BACKUP_REMOTE/daily" || return 1
+	# a pasta mensal só existe depois do primeiro dia 1: sem ela, o delete falharia (no S3/R2 o
+	# mkdir não faz nada)
+	rclone mkdir "$BACKUP_REMOTE/monthly" || return 1
 	rclone delete --min-age "$((BACKUP_REMOTE_MONTHLY * 31 + 1))d" "$BACKUP_REMOTE/monthly" || return 1
 }
 
