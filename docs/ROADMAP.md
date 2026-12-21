@@ -12,8 +12,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
 | 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
-| 7 — Orçamentos e recorrências | 🟨 (código pronto; PRs, tag e uso real com o dono) | v0.8.0 |
-| 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
+| 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
+| 8 — Robustez → v1.0.0 | 🟨 (plano e ADR 0016 aguardando aprovação) | v1.0.0 |
 
 ---
 
@@ -297,6 +297,51 @@ Bot:  🗓️ Semana 15/12 a 21/12: despesas R$ 812,40 ▼ 12% · receitas R$ 0,
 - nada novo é gravado como confirmado sem o toque do dono.
 
 ## Fase 8 — Robustez (v1.0.0)
-- Backup diário + cópia externa + guia de restauração
-- Métricas e alertas de erro, rate limiting, revisão de segurança
-- Documentação final de operação
+**Objetivo:** dá para confiar os dados ao bot. Eles existem fora da VPS, criptografados; o dono
+fica sabendo quando algo quebra (inclusive quando o bot cai); um loop não queima a IA; e qualquer
+pessoa (ou IA) consegue operar, atualizar e restaurar seguindo um guia só.
+- 🟨 Plano e ADR 0016 (backup, observabilidade e limites) aguardando aprovação
+
+| Branch | Entrega |
+|---|---|
+| `docs/f8-plano` | ADR 0016 (Proposta), este plano, Fase 7 marcada como concluída |
+| `feat/f8-backup` | Imagem `finai-backup` (`deploy/backup/`: `postgres:17-alpine` + `rclone` + `backup.sh`) publicada pelo Release. Dump diário às `BACKUP_AT`, conferido com `pg_restore --list`, 30 dias locais, cópia externa criptografada (rclone `crypt`; 30 diários + 12 mensais), `status.json`, ensaio de restauração mensal num banco temporário, `restore.sh`. No app: `/backups` só leitura e job `backup_check` que avisa se o backup atrasou ou falhou |
+| `feat/f8-observabilidade` | `/status` (versão, uptime, banco, backup, jobs, IA no mês, erros em 24h). Alerta de erro no Telegram (só a mensagem do log, 1 por hora por mensagem, até 20 por dia). `HEARTBEAT_URL` opcional (GET a cada 5 min). `/healthz` com o agendador |
+| `feat/f8-limites` | `RATE_LIMIT_MESSAGES` (30/min) e `RATE_LIMIT_AI` (20/min) em memória; `ai.ErrRateLimited` tratado como IA indisponível |
+| `chore/f8-seguranca` | `govulncheck` no CI, Dependabot (Go, Actions, Docker), compose com `read_only`, `no-new-privileges` e `cap_drop`. Revisão de ponta a ponta com as correções e `docs/SECURITY.md` (modelo de ameaça, o que foi revisado, como trocar cada segredo) |
+| `docs/f8-operacao` | `docs/OPERATIONS.md`: instalar, atualizar, voltar versão, backup e restauração, configurar o destino externo (R2, B2 ou Google Drive), o que cada alerta quer dizer e o que fazer, problemas comuns. README, ARCHITECTURE e `deploy/README.md` revistos. `VERSION` 1.0.0 |
+
+**Como vai ficar:**
+```
+(todo dia, 03:30, sem mensagem se der tudo certo)
+
+(se algo falhar, 07:00)
+Bot:  ⚠️ Backup: a cópia externa de hoje falhou (o backup local está ok, 12,4 MB).
+      Veja /status e o guia de operação, seção "Backup".
+
+Você: /status
+Bot:  🩺 finAi 1.0.0 · no ar há 6 dias
+      🗄️ Banco ok · 48 MB
+      💾 Último backup: hoje 03:30 · 12,4 MB · cópia externa ⚠️ falhou · ensaio 02/12 ✅
+      ⏱️ Jobs: recorrências hoje 08:00 · resumo semanal 20/12 20:00 · resumo mensal 01/12 09:00
+      🤖 IA em dezembro: US$ 0,84 de US$ 5,00
+      🚨 Erros nas últimas 24h: 1
+
+(um erro no meio da noite)
+Bot:  🚨 Erro: falha ao enviar o resumo semanal (scheduler). Mais detalhes no log.
+```
+
+**Fora desta fase:**
+- painel web, métricas Prometheus ou logs num serviço externo;
+- backup contínuo (WAL/PITR): o diário cobre o uso de uma pessoa;
+- múltiplos usuários ou contas compartilhadas;
+- desligar alertas pelo chat (nesta fase, pelo `.env`).
+
+**Pronto quando:**
+- o backup roda sozinho, chega criptografado no destino externo e o ensaio de restauração passa;
+- a restauração a partir do destino externo, numa VPS limpa, segue o guia sem passos faltando;
+- um erro em produção vira um aviso no Telegram sem dado financeiro, e o bot fora do ar é avisado
+  pelo batimento externo;
+- o CI barra dependência com vulnerabilidade conhecida;
+- `docs/OPERATIONS.md` responde "como eu…" para instalar, atualizar, voltar versão e restaurar;
+- a v1.0.0 está publicada.
