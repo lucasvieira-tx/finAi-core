@@ -25,6 +25,7 @@ import (
 	"github.com/lucasvieira-tx/finAi-core/internal/config"
 	"github.com/lucasvieira-tx/finAi-core/internal/httpserver"
 	"github.com/lucasvieira-tx/finAi-core/internal/logger"
+	"github.com/lucasvieira-tx/finAi-core/internal/scheduler"
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres"
 	"github.com/lucasvieira-tx/finAi-core/internal/transport/telegram"
 	"github.com/lucasvieira-tx/finAi-core/internal/version"
@@ -145,6 +146,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 
 	srv := httpserver.New(cfg.HTTPAddr, version.Version, log, store)
 
+	// Agendador (ADR 0015): sem jobs, com SCHEDULER_ENABLED=false.
+	sched := scheduler.New(store.Queries, log, nil)
+	if cfg.SchedulerEnabled {
+		sched.Add(scheduler.Job{
+			Name: "purge_attachments", Due: scheduler.Daily(scheduler.Clock{Hour: 3}, cfg.Location),
+			Run: func(ctx context.Context, _ time.Time) error { return purgeAttachments(ctx, ledger, log) },
+		})
+	} else {
+		log.Info("agendador desligado (SCHEDULER_ENABLED=false)")
+	}
+
 	// HTTP e bot rodam juntos; se um falhar, o outro é encerrado.
 	err = runAll(ctx,
 		func(ctx context.Context) error {
@@ -154,10 +166,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 			return nil
 		},
 		tgBot.Run,
-		func(ctx context.Context) error {
-			purgeAttachments(ctx, ledger, log)
-			return nil
-		},
+		sched.Run,
 	)
 	if err != nil {
 		return err
@@ -167,23 +176,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	return nil
 }
 
-// purgeAttachments apaga, ao subir e a cada 24h, os bytes dos comprovantes de lançamentos
-// excluídos há mais de 30 dias (ADR 0012). Falhas só vão para o log.
-func purgeAttachments(ctx context.Context, l *app.Ledger, log *slog.Logger) {
-	t := time.NewTicker(24 * time.Hour)
-	defer t.Stop()
-	for {
-		if n, err := l.PurgeAttachments(ctx); err != nil && ctx.Err() == nil {
-			log.Error("falha ao limpar comprovantes excluídos", "err", err)
-		} else if n > 0 {
-			log.Info("comprovantes excluídos limpos", "count", n)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
+// purgeAttachments apaga os bytes dos comprovantes de lançamentos excluídos há mais de 30 dias
+// (ADR 0012). Roda uma vez por dia pelo agendador.
+func purgeAttachments(ctx context.Context, l *app.Ledger, log *slog.Logger) error {
+	n, err := l.PurgeAttachments(ctx)
+	if err != nil {
+		return err
 	}
+	if n > 0 {
+		log.Info("comprovantes excluídos limpos", "count", n)
+	}
+	return nil
 }
 
 // runAll roda as funções em paralelo. A primeira que retornar erro cancela as demais;

@@ -204,3 +204,20 @@ func TestOpenInvalidURLDoesNotLeakSecret(t *testing.T) {
 		t.Errorf("erro vazou a senha: %s", got)
 	}
 }
+
+func TestClaimJobRunOncePerPeriod(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	for i, tc := range []struct {
+		job, period string
+		want        int64
+	}{{"weekly", "2026-W51", 1}, {"weekly", "2026-W51", 0}, {"weekly", "2026-W52", 1}, {"monthly", "2026-W51", 1}} {
+		n, err := s.ClaimJobRun(ctx, sqlcgen.ClaimJobRunParams{Job: tc.job, Period: tc.period})
+		if err != nil || n != tc.want {
+			t.Errorf("chamada %d: n=%d err=%v, quer %d", i+1, n, err, tc.want)
+		}
+	}
+	if _, err := s.ClaimJobRun(ctx, sqlcgen.ClaimJobRunParams{Job: "", Period: "x"}); err == nil {
+		t.Error("job vazio deveria falhar")
+	}
+}

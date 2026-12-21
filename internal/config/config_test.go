@@ -39,6 +39,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Location == nil || cfg.Location.String() != "America/Sao_Paulo" {
 		t.Errorf("Location = %v, quer America/Sao_Paulo", cfg.Location)
 	}
+	if !cfg.SchedulerEnabled {
+		t.Error("agendador deveria vir ligado")
+	}
 	if lvl, _ := cfg.SlogLevel(); lvl != slog.LevelInfo {
 		t.Errorf("SlogLevel = %v, quer info", lvl)
 	}

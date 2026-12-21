@@ -71,6 +71,12 @@ type CategoryRule struct {
 	UpdatedAt  time.Time
 }
 
+type JobRun struct {
+	Job    string
+	Period string
+	RanAt  time.Time
+}
+
 type PendingInput struct {
 	ChatID    int64
 	MessageID int64
