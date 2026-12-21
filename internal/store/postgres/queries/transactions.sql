@@ -15,6 +15,9 @@ SELECT * FROM transactions WHERE id = $1 AND deleted_at IS NULL;
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
     t.installment_n, t.installment_total,
+    EXISTS (SELECT 1 FROM attachments an
+            WHERE an.deleted_at IS NULL AND (an.transaction_id = t.id OR an.transaction_id IN
+                (SELECT g.id FROM transactions g WHERE g.installment_group_id = t.installment_group_id))) AS has_attachment,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -35,6 +38,9 @@ SELECT
     t.category_id, t.account_id, t.installment_group_id, t.installment_n, t.installment_total,
     COALESCE((SELECT SUM(g.amount_cents) FROM transactions g
               WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL), 0)::BIGINT AS group_total_cents,
+    EXISTS (SELECT 1 FROM attachments an
+            WHERE an.deleted_at IS NULL AND (an.transaction_id = t.id OR an.transaction_id IN
+                (SELECT g.id FROM transactions g WHERE g.installment_group_id = t.installment_group_id))) AS has_attachment,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -118,3 +124,17 @@ FROM transactions AS x
 WHERE x.id = sqlc.arg(id) AND x.deleted_at IS NULL AND x.status = 'confirmed'
   AND t.deleted_at IS NULL
   AND (t.id = x.id OR (sqlc.arg(following)::BOOLEAN AND t.installment_group_id = x.installment_group_id AND t.installment_n > x.installment_n));
+
+-- name: FindSimilarTransactions :many
+-- Candidatos a comprovante repetido: mesmo tipo e valor (total do parcelamento, se houver) no
+-- mesmo dia. A descrição parecida é conferida no código.
+SELECT t.id, t.description, t.occurred_at
+FROM transactions t
+WHERE t.deleted_at IS NULL AND t.kind = sqlc.arg(kind)
+  AND t.occurred_at >= sqlc.arg(day_start) AND t.occurred_at < sqlc.arg(day_end)
+  AND (t.installment_n IS NULL OR t.installment_n = 1)
+  AND (t.amount_cents = sqlc.arg(amount_cents) OR (t.installment_group_id IS NOT NULL AND
+       (SELECT SUM(g.amount_cents) FROM transactions g
+        WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL) = sqlc.arg(amount_cents)))
+ORDER BY t.id DESC
+LIMIT 10;

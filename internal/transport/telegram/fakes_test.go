@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"sync"
@@ -11,12 +12,13 @@ import (
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 type sent struct {
-	Kind      string // send | edit | answer
+	Kind      string // send | edit | answer | photo
 	ChatID    int64
 	MessageID int
 	Reply     Reply
 	Callback  string
 	Text      string // texto do answer
+	Photo     Photo  // só em photo
 }
 
 type fakeClient struct {
@@ -25,6 +27,17 @@ type fakeClient struct {
 	err     error
 	files   map[string][]byte // file_id → bytes para o Download
 	actions []string          // ChatAction recebidas (não entram em out)
+	badIDs  map[string]bool   // file_ids que o SendPhoto recusa
+}
+
+func (f *fakeClient) SendPhoto(_ context.Context, chatID int64, p Photo) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p.FileID != "" && f.badIDs[p.FileID] {
+		return "", ErrSendPhoto
+	}
+	f.out = append(f.out, sent{Kind: "photo", ChatID: chatID, Photo: p})
+	return fmt.Sprintf("sent-%d", len(f.out)), f.err
 }
 
 func (f *fakeClient) ChatAction(_ context.Context, _ int64, action string) error {

@@ -1,7 +1,7 @@
 # 0019 — O bot recebe voz, áudio, foto e arquivos
 
 - **Fase:** 5
-- **Versão:** 0.6.0 (em andamento)
+- **Versão:** 0.6.0
 - **Branch:** `feat/f5-arquivos`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0011, 0012

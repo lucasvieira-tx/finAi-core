@@ -19,6 +19,8 @@ Não há dashboard web. Roda em Docker numa VPS.
   categoria; regras aprendidas (`category_rules`); `/uso` com custo e teto mensal da IA.
 - Fase 4 (v0.5.0): perguntas por resposta (ADR 0009), `/categorias` e `/contas` com botões,
   `@conta`, `/transferir`, cartão com `/fatura`/`/pagar` e parcelas (ADR 0010), ✏️ Editar.
+- Fase 5 (v0.6.0): voz → transcrição → texto livre; foto do comprovante → lançamento pendente com
+  a foto em `attachments` (ADRs 0011 e 0012), 📎 Comprovante, aviso de repetido, `/uso` por finalidade.
 
 ## Onde está cada coisa
 
@@ -102,7 +104,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `ErrTruncated`/`ErrInvalidOutput` com mensagem amigável e saída pelos comandos. Custos em
   micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta.
   Áudio: `Client.Transcribe(ctx, bytes, "voz.ogg", mime, segundos)` (custo = segundos × preço/min,
-  finalidade `transcribe`); `app.FreeText.InterpretAudio` transcreve e segue o texto livre
+  finalidade `transcribe`); `app.FreeText.InterpretAudio` transcreve e segue o texto livre.
+  Imagem: `Request.Image = &ai.Image{Data, MIME}` usa `VisionModel`/preços de visão e o timeout de
+  mídia (`ErrNotConfigured` com a visão desligada). `MonthUsage` traz `ByPurpose`
 - `internal/app/categories.go` — `CreateCategory`/`RenameCategory`/`ArchiveCategory`: nome ≤ 40,
   #tag única por tipo (inclui subcategorias), 2 níveis, "Outros" protegida, arquivar leva as subs
 - `internal/app/accounts.go` — contas: `@nome` único (tag do nome), `ResolveAccount` (tag exata ou
@@ -113,7 +117,12 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `PayBill` (transferência). Parcelas futuras ficam fora do extrato/saldo até a data
 - `internal/app/edit.go` — `Edit(id, following, Change{…})` e `DeleteConfirmed`: só confirmados;
   `following` = esta parcela e as próximas; data desloca mantendo a hora; categoria ensina regra.
-  Botões do confirmado: `doneButtons(id)` (↩️ Desfazer + ✏️ Editar, prefixo `ed:`)
+  Botões do confirmado: `doneButtons(v)` (↩️ Desfazer + ✏️ Editar, prefixo `ed:`; + 📎 se houver comprovante)
+- `internal/app/receipt.go` — `FreeText.InterpretReceipt(ctx, app.Receipt{…})`: legenda (`#tag`,
+  `@conta`, `Nx` vencem a IA; o resto é dica), data até 365 dias, aviso `Duplicate` (sha256 ou
+  valor+dia+descrição parecida, não bloqueia), grava o anexo depois do `Add` (falhou → cancela o
+  pendente). `Ledger.Attachment`/`SetAttachmentFileID`/`PurgeAttachments` (bytes de excluídos há
+  30+ dias, rodado ao subir e a cada 24h). `TxView.HasAttachment` vem no `Get` e no extrato
 - `internal/app/freetext.go` — `FreeText.Interpret`: prompt + schema + validação de cada campo da
   IA → `Ledger.Add` com `Pending: true`. Categoria: `#tag` digitada → regra aprendida → sugestão da
   IA → Outros. Pendentes saem do saldo/extrato/`/desfazer`; `Confirm`/`Cancel`/`SetCategory`
@@ -128,7 +137,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   chega em `fn`; `Userf` no `fn` reenvia a pergunta com o erro.
   Arquivos (ADR 0011): `d.HandleMedia(telegram.MediaVoice|MediaPhoto|…, h)`; em `h`,
   `c.Media` (tipo, tamanho, duração), `c.Caption` e `c.Download(ctx, maxBytes)`. O link de
-  download contém o token: nunca logue URL nem erro bruto da biblioteca
+  download contém o token: nunca logue URL nem erro bruto da biblioteca.
+  `c.SendPhoto(ctx, telegram.Photo{FileID | Data+MIME, Caption})` devolve o file_id novo.
+  O 📎 é `anx:<id>` (`attachment.go`): reenvia pelo file_id e, se falhar, pelos bytes
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

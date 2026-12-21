@@ -105,7 +105,7 @@ func (f *FreeText) interpret(ctx context.Context, text string, source Source) (T
 		return TxView{}, err
 	}
 
-	in, err := f.validate(ex)
+	in, err := f.validate(ex, MaxPastDays)
 	if err != nil {
 		return TxView{}, err
 	}
@@ -114,7 +114,7 @@ func (f *FreeText) interpret(ctx context.Context, text string, source Source) (T
 }
 
 // validate confere cada campo da IA e monta a entrada do lançamento.
-func (f *FreeText) validate(ex extraction) (AddInput, error) {
+func (f *FreeText) validate(ex extraction, maxPastDays int) (AddInput, error) {
 	if !ex.IsTransaction {
 		return AddInput{}, ErrNotATransaction
 	}
@@ -159,22 +159,22 @@ func (f *FreeText) validate(ex extraction) (AddInput, error) {
 		SuggestedTag:     strings.TrimPrefix(strings.TrimSpace(ex.CategoryTag), "#"),
 		SuggestedAccount: strings.TrimPrefix(strings.TrimSpace(ex.Account), "@"),
 		Source:           SourceText,
-		OccurredAt:       f.occurredAt(ex.Date),
+		OccurredAt:       f.occurredAt(ex.Date, maxPastDays),
 		Pending:          true,
 		Installments:     n,
 	}, nil
 }
 
 // occurredAt: hoje → agora; outro dia válido → meio-dia daquele dia (longe da virada do dia);
-// data inválida, futura ou antes de hoje − MaxPastDays → agora (o cartão mostra a data).
-func (f *FreeText) occurredAt(date string) time.Time {
+// data inválida, futura ou antes de hoje − maxPastDays → agora (o cartão mostra a data).
+func (f *FreeText) occurredAt(date string, maxPastDays int) time.Time {
 	now := f.now().In(f.loc)
 	d, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(date), f.loc)
 	if err != nil {
 		return now
 	}
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, f.loc)
-	if d.After(today) || d.Before(today.AddDate(0, 0, -MaxPastDays)) || d.Equal(today) {
+	if d.After(today) || d.Before(today.AddDate(0, 0, -maxPastDays)) || d.Equal(today) {
 		return now
 	}
 	return d.Add(12 * time.Hour)
@@ -201,6 +201,14 @@ Campos:
 - amount_per_installment: true só se o valor escrito for o de cada parcela ("10x de 300"); false se for o total ("3000 em 10x") ou à vista.
 - account: a tag da conta da lista de contas, só se a mensagem citar a conta ou o cartão ("no nubank", "no crédito do inter"). Se não citar: vazio.
 `, weekdaysPT[now.Weekday()], now.Format("2006-01-02"))
+	if err := f.writeLists(ctx, &b); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+// writeLists escreve as categorias e as contas (tag: nome) no prompt.
+func (f *FreeText) writeLists(ctx context.Context, b *strings.Builder) error {
 
 	for _, sec := range []struct {
 		title string
@@ -208,26 +216,26 @@ Campos:
 	}{{"Categorias de despesa (expense)", KindExpense}, {"Categorias de receita (income)", KindIncome}} {
 		cats, err := f.ledger.Categories(ctx, sec.kind)
 		if err != nil {
-			return "", err
+			return err
 		}
-		fmt.Fprintf(&b, "\n%s, no formato tag: nome:\n", sec.title)
+		fmt.Fprintf(b, "\n%s, no formato tag: nome:\n", sec.title)
 		for _, c := range cats {
 			name := c.Name
 			if c.Parent != "" {
 				name = c.Parent + " > " + c.Name
 			}
-			fmt.Fprintf(&b, "- %s: %s\n", c.Tag, name)
+			fmt.Fprintf(b, "- %s: %s\n", c.Tag, name)
 		}
 	}
 	accs, err := f.ledger.Accounts(ctx)
 	if err != nil {
-		return "", err
+		return err
 	}
 	b.WriteString("\nContas, no formato tag: nome (tipo):\n")
 	for _, a := range accs {
-		fmt.Fprintf(&b, "- %s: %s (%s)\n", a.Tag, a.Name, accountKindPT[a.Type])
+		fmt.Fprintf(b, "- %s: %s (%s)\n", a.Tag, a.Name, accountKindPT[a.Type])
 	}
-	return b.String(), nil
+	return nil
 }
 
 var accountKindPT = map[AccountType]string{

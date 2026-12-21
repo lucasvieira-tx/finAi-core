@@ -11,12 +11,14 @@ import (
 
 	"github.com/lucasvieira-tx/finAi-core/internal/ai"
 	"github.com/lucasvieira-tx/finAi-core/internal/app"
+	"github.com/lucasvieira-tx/finAi-core/internal/domain/money"
 )
 
 // Interpreter transforma texto livre em lançamento pendente (implementado por *app.FreeText).
 type Interpreter interface {
 	Interpret(ctx context.Context, text string) (app.TxView, error)
 	InterpretAudio(ctx context.Context, audio []byte, mime string, seconds int) (app.TxView, string, error)
+	InterpretReceipt(ctx context.Context, r app.Receipt) (app.TxView, *app.Duplicate, error)
 }
 
 // Botões do lançamento pendente: "lanc:<ação>:<id>[:<categoria>]".
@@ -33,7 +35,7 @@ const (
 )
 
 const freeTextHint = "✍️ Pode escrever normalmente, ex.: <i>gastei 45,90 no ifood ontem</i> ou " +
-	"<i>recebi 1200 do freela</i>, ou mandar uma mensagem de voz. Eu preparo o lançamento e você confirma."
+	"<i>recebi 1200 do freela</i>, mandar uma mensagem de voz ou a foto de um comprovante. Eu preparo o lançamento e você confirma."
 
 const msgUseCommand = "Enquanto isso, use <code>" + usageExpense + "</code>."
 
@@ -46,6 +48,8 @@ func RegisterFreeText(d *Dispatcher, l Ledger, it Interpreter, loc *time.Locatio
 	d.HandleText(h.text)
 	d.HandleMedia(MediaVoice, h.audio)
 	d.HandleMedia(MediaAudio, h.audio)
+	d.HandleMedia(MediaPhoto, h.photo)
+	d.HandleMedia(MediaImage, h.photo)
 	d.HandleCallback(cbPrefix, h.callback)
 	d.textHint = freeTextHint
 }
@@ -101,6 +105,67 @@ func (h *freeTextHandlers) audio(ctx context.Context, c *Ctx) error {
 	}
 	r.Text = heard + r.Text
 	return c.Reply(ctx, r)
+}
+
+// photo: foto do comprovante → lançamento pendente com a foto anexada (ADR 0011 §2, 0012).
+func (h *freeTextHandlers) photo(ctx context.Context, c *Ctx) error {
+	data, err := c.Download(ctx, app.MaxReceiptBytes)
+	if errors.Is(err, ErrFileTooLarge) {
+		return photoError(app.ErrPhotoTooBig)
+	}
+	if err != nil {
+		return err
+	}
+	v, dup, err := h.it.InterpretReceipt(ctx, app.Receipt{
+		Data: data, MIME: c.Media.MIME, Caption: c.Caption, FileID: c.Media.FileID, FileUniqueID: c.Media.FileUniqueID,
+	})
+	if err != nil {
+		return photoError(err)
+	}
+	r, err := h.pendingReply(ctx, v)
+	if err != nil {
+		return err
+	}
+	head := "🧾 <b>Li o comprovante</b>\n"
+	if dup != nil {
+		head += h.duplicateWarning(dup)
+	}
+	r.Text = head + r.Text
+	return c.Reply(ctx, r)
+}
+
+// duplicateWarning: "⚠️ Parece repetido: R$ 45,90 em 12/12 · padaria" (só aviso).
+func (h *freeTextHandlers) duplicateWarning(d *app.Duplicate) string {
+	s := fmt.Sprintf("⚠️ Parece repetido: %s em %s", money.Format(d.AmountCents), d.OccurredAt.In(h.loc).Format("02/01"))
+	if d.Description != "" {
+		s += " · " + html.EscapeString(d.Description)
+	}
+	if d.SameImage {
+		s += " (mesma foto)"
+	}
+	return s + "\n"
+}
+
+func photoError(err error) error {
+	switch {
+	case errors.Is(err, app.ErrPhotoOff):
+		return Userf("🧾 A leitura de comprovantes está desligada (<code>AI_VISION_ENABLED</code>). Escreva o lançamento.")
+	case errors.Is(err, app.ErrPhotoTooBig):
+		return Userf("🧾 Imagem grande demais: mande até %d MB (um print ou foto comum serve).", app.MaxReceiptBytes>>20)
+	case errors.Is(err, app.ErrPhotoFormat):
+		return Userf("🧾 Só leio JPEG, PNG ou WebP. Mande como foto ou um print da tela.")
+	case errors.Is(err, app.ErrNotAReceipt):
+		return Userf("🧾 Não achei um comprovante nessa imagem. Mande a foto do cupom, nota ou comprovante de Pix/cartão, ou escreva o lançamento.")
+	case errors.Is(err, app.ErrMissingAmount):
+		return Userf("🧾 Não consegui ler o valor. Mande de novo com a legenda, ex.: <i>45,90</i>, ou escreva o lançamento.")
+	case errors.Is(err, ai.ErrDisabled):
+		return Userf("🧾 Para ler comprovantes eu preciso da IA, que está desligada. " + msgUseCommand)
+	case errors.Is(err, ai.ErrNotConfigured):
+		return Userf("🧾 A leitura de comprovantes não está configurada. Escreva o lançamento.")
+	case errors.Is(err, ai.ErrRefused), errors.Is(err, ai.ErrInvalidOutput):
+		return Userf("🧾 Não consegui ler esse comprovante. Tente uma foto mais nítida ou escreva o lançamento.")
+	}
+	return freeTextError(err)
 }
 
 func audioError(err error) error {
@@ -249,7 +314,7 @@ func (h *freeTextHandlers) confirm(ctx context.Context, c *Ctx, id int64) error 
 	}
 	if err := c.Edit(ctx, Reply{
 		Text:    fmt.Sprintf("✅ <b>%s</b>\n%s%s", title, h.card(v), h.billHint(ctx, v)),
-		Buttons: doneButtons(v.ID),
+		Buttons: doneButtons(v),
 	}); err != nil {
 		return err
 	}

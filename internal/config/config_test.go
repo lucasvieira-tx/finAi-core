@@ -177,3 +177,24 @@ func TestAITranscribe(t *testing.T) {
 		t.Errorf("com áudio: %v %+v", err, cfg)
 	}
 }
+
+func TestAIVision(t *testing.T) {
+	m := base(map[string]string{
+		"OPENAI_API_KEY": "sk-x", "OPENAI_MODEL": "m", "OPENAI_PRICE_INPUT_PER_1M": "0.15", "OPENAI_PRICE_OUTPUT_PER_1M": "0.60",
+	})
+	cfg, err := LoadFrom(m)
+	if err != nil || !cfg.AIVisionEnabled || cfg.OpenAIVisionModel != "" {
+		t.Fatalf("padrão: %v %+v", err, cfg)
+	}
+	m["OPENAI_VISION_MODEL"] = "v"
+	m["OPENAI_VISION_PRICE_INPUT_PER_1M"] = "1"
+	if _, err := LoadFrom(m); err == nil || !strings.Contains(err.Error(), "OPENAI_VISION_PRICE_OUTPUT_PER_1M") {
+		t.Errorf("sem preço de saída: %v", err)
+	}
+	m["OPENAI_VISION_PRICE_OUTPUT_PER_1M"] = "2,5"
+	m["AI_VISION_ENABLED"] = "false"
+	cfg, err = LoadFrom(m)
+	if err != nil || cfg.AIVisionEnabled || cfg.AIVisionInputMicro != 1_000_000 || cfg.AIVisionOutputMicro != 2_500_000 {
+		t.Errorf("com visão: %v %+v", err, cfg)
+	}
+}

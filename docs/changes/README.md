@@ -27,3 +27,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0018 | [Plano da Fase 5 (áudio e foto)](0018-fase-5-plano.md) | 5 | 0.6.0 | `docs/f5-plano` |
 | 0019 | [O bot recebe voz, áudio, foto e arquivos](0019-fase-5-arquivos.md) | 5 | 0.6.0 | `feat/f5-arquivos` |
 | 0020 | [Lançamento por mensagem de voz](0020-fase-5-audio.md) | 5 | 0.6.0 | `feat/f5-audio` |
+| 0021 | [Lançamento pela foto do comprovante](0021-fase-5-foto.md) | 5 | 0.6.0 | `feat/f5-foto` |

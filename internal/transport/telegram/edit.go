@@ -54,9 +54,13 @@ func registerEdit(d *Dispatcher, lh *ledgerHandlers) {
 func edData(parts ...string) string { return edPrefix + ":" + strings.Join(parts, ":") }
 
 // doneButtons são os botões do lançamento confirmado.
-func doneButtons(id int64) [][]Button {
-	ids := strconv.FormatInt(id, 10)
-	return [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + ids}, {Text: "✏️ Editar", Data: edData(edMenu, ids)}}}
+func doneButtons(v app.TxView) [][]Button {
+	ids := strconv.FormatInt(v.ID, 10)
+	rows := [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + ids}, {Text: "✏️ Editar", Data: edData(edMenu, ids)}}}
+	if v.HasAttachment {
+		rows = append(rows, []Button{attachmentButton(v.ID)})
+	}
+	return rows
 }
 
 func (h *editHandlers) callback(ctx context.Context, c *Ctx) error {
@@ -85,7 +89,7 @@ func (h *editHandlers) callback(ctx context.Context, c *Ctx) error {
 	v.GroupTotalCents = 0 // na edição, o cartão mostra a parcela: "R$ 300,00 (2/10)"
 
 	if parts[0] == edDone {
-		return c.Edit(ctx, Reply{Text: "✅ <b>Lançamento</b>\n" + h.card(v), Buttons: doneButtons(id)})
+		return c.Edit(ctx, Reply{Text: "✅ <b>Lançamento</b>\n" + h.card(v), Buttons: doneButtons(v)})
 	}
 	if len(parts) < 3 {
 		if parts[0] == edMenu && v.Installment() {
@@ -190,6 +194,9 @@ func (h *editHandlers) menuReply(ctx context.Context, v app.TxView, scope, note 
 		if len(accs) > 1 {
 			btns = append(btns, Button{Text: "🏦 Conta", Data: edData(edAccs, ids, scope)})
 		}
+	}
+	if v.HasAttachment {
+		btns = append(btns, attachmentButton(v.ID))
 	}
 	btns = append(btns, Button{Text: "🗑️ Excluir", Data: edData(edDel, ids, scope)})
 	rows := grid2(btns)

@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"fmt"
+	"html"
 	"time"
 
 	"github.com/lucasvieira-tx/finAi-core/internal/ai"
@@ -38,6 +39,9 @@ func usageText(u ai.Usage) string {
 	if u.BudgetMicro > 0 {
 		text += fmt.Sprintf(" (%d%%)", u.CostMicro*100/u.BudgetMicro)
 	}
+	for _, p := range u.ByPurpose {
+		text += fmt.Sprintf("\n• %s: %d · %s", purposeLabel(p.Purpose), p.Calls, ai.FormatUSD(p.CostMicro))
+	}
 	switch {
 	case !u.Enabled:
 		text += "\n\nA IA está <b>desligada</b>. Para ligar, configure <code>OPENAI_API_KEY</code> (veja o guia de deploy)."
@@ -46,6 +50,20 @@ func usageText(u ai.Usage) string {
 		text += fmt.Sprintf("\n\n⚠️ Teto atingido: a IA fica pausada até %s. Os comandos continuam funcionando.", dayMonth(next))
 	}
 	return text
+}
+
+// purposeLabels traduz a finalidade gravada em ai_calls.
+var purposeLabels = map[string]string{
+	"extract_transaction": "texto",
+	ai.PurposeTranscribe:  "áudio",
+	ai.PurposeReadReceipt: "comprovantes",
+}
+
+func purposeLabel(p string) string {
+	if l, ok := purposeLabels[p]; ok {
+		return l
+	}
+	return html.EscapeString(p)
 }
 
 func plural(n int64, one, many string) string {

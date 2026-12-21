@@ -10,6 +10,44 @@ import (
 	"time"
 )
 
+const aIUsageByPurposeSince = `-- name: AIUsageByPurposeSince :many
+SELECT
+    purpose,
+    COUNT(*)::BIGINT                         AS calls,
+    COALESCE(SUM(cost_micro_usd), 0)::BIGINT AS cost_micro_usd
+FROM ai_calls
+WHERE created_at >= $1
+GROUP BY purpose
+ORDER BY cost_micro_usd DESC, purpose
+`
+
+type AIUsageByPurposeSinceRow struct {
+	Purpose      string
+	Calls        int64
+	CostMicroUsd int64
+}
+
+// Chamadas e custo por finalidade desde um instante (para o /uso e o teto mensal).
+func (q *Queries) AIUsageByPurposeSince(ctx context.Context, createdAt time.Time) ([]AIUsageByPurposeSinceRow, error) {
+	rows, err := q.db.Query(ctx, aIUsageByPurposeSince, createdAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AIUsageByPurposeSinceRow{}
+	for rows.Next() {
+		var i AIUsageByPurposeSinceRow
+		if err := rows.Scan(&i.Purpose, &i.Calls, &i.CostMicroUsd); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const aIUsageSince = `-- name: AIUsageSince :one
 SELECT
     COUNT(*)::BIGINT                       AS calls,

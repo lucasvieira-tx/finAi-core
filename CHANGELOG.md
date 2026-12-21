@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [0.6.0] - 2026-12-21 — Fase 5: áudio e foto
+Migration nova `00006` (`attachments`). Rollback para 0.5.0 é seguro: a tabela nova fica sem uso
+(os comprovantes continuam guardados para quando voltar à 0.6.0).
+
 ### Adicionado
 - ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL), aceitas, e plano da
   Fase 5 ([0018](docs/changes/0018-fase-5-plano.md))
@@ -14,6 +19,19 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Lançamento por mensagem de voz: transcrição pela OpenAI (custo por minuto no `/uso` e no teto
   mensal), cartão com a transcrição; variáveis `OPENAI_TRANSCRIBE_MODEL` e
   `OPENAI_PRICE_TRANSCRIBE_PER_MIN` ([0020](docs/changes/0020-fase-5-audio.md))
+- Lançamento pela foto de um comprovante (cupom, nota, Pix, cartão, print): a IA lê valor, data
+  (até 1 ano atrás), estabelecimento, conta e parcelas; a legenda vale como dica (`#tag`,
+  `@conta`, `3x` têm prioridade). A foto fica guardada e ligada ao lançamento
+  ([0021](docs/changes/0021-fase-5-foto.md))
+- Botão 📎 Comprovante no lançamento confirmado e no ✏️ Editar; 📎 nas linhas do `/extrato`
+- Aviso `⚠️ Parece repetido` (mesma foto, ou mesmo valor e dia com descrição parecida); não bloqueia
+- Variáveis `AI_VISION_ENABLED`, `OPENAI_VISION_MODEL`, `OPENAI_VISION_PRICE_INPUT_PER_1M` e
+  `OPENAI_VISION_PRICE_OUTPUT_PER_1M`
+- Limpeza diária dos bytes de comprovantes de lançamentos excluídos há mais de 30 dias
+
+### Alterado
+- `/uso` mostra o consumo por finalidade (texto, áudio, comprovantes)
+- `/start` e `/ajuda` citam a mensagem de voz e a foto do comprovante
 
 ## [0.5.0] - 2026-12-21 — Fase 4: categorias, contas e edição
 Migration nova `00005` (`pending_inputs`). Rollback para 0.4.0 é seguro: a tabela nova fica sem

@@ -288,7 +288,7 @@ func (h *cardHandlers) callback(ctx context.Context, c *Ctx) error {
 		}
 		if err := c.Edit(ctx, Reply{
 			Text:    "✅ <b>Pagamento registrado</b>\n" + h.h.card(v),
-			Buttons: doneButtons(v.ID),
+			Buttons: doneButtons(v),
 		}); err != nil {
 			return err
 		}
