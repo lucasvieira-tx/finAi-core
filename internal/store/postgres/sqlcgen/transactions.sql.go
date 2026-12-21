@@ -66,6 +66,21 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 	return i, err
 }
 
+const getLastCreatedTransactionID = `-- name: GetLastCreatedTransactionID :one
+SELECT id FROM transactions
+WHERE deleted_at IS NULL
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+// O lançamento registrado por último (o alvo do /desfazer), independente da data em que ocorreu.
+func (q *Queries) GetLastCreatedTransactionID(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, getLastCreatedTransactionID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getTransaction = `-- name: GetTransaction :one
 SELECT id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at FROM transactions WHERE id = $1 AND deleted_at IS NULL
 `
@@ -92,4 +107,126 @@ func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, er
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const getTransactionView = `-- name: GetTransactionView :one
+SELECT
+    t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
+    a.name AS account_name,
+    c.name AS category_name,
+    p.name AS parent_category_name
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.id = $1 AND t.deleted_at IS NULL
+`
+
+type GetTransactionViewRow struct {
+	ID                 int64
+	Kind               string
+	AmountCents        int64
+	Description        string
+	OccurredAt         time.Time
+	Status             string
+	CreatedAt          time.Time
+	AccountName        string
+	CategoryName       *string
+	ParentCategoryName *string
+}
+
+func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransactionViewRow, error) {
+	row := q.db.QueryRow(ctx, getTransactionView, id)
+	var i GetTransactionViewRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.AmountCents,
+		&i.Description,
+		&i.OccurredAt,
+		&i.Status,
+		&i.CreatedAt,
+		&i.AccountName,
+		&i.CategoryName,
+		&i.ParentCategoryName,
+	)
+	return i, err
+}
+
+const listTransactionViews = `-- name: ListTransactionViews :many
+SELECT
+    t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
+    a.name AS account_name,
+    c.name AS category_name,
+    p.name AS parent_category_name
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed'
+ORDER BY t.occurred_at DESC, t.id DESC
+LIMIT $1 OFFSET $2
+`
+
+type ListTransactionViewsParams struct {
+	Limit  int32
+	Offset int32
+}
+
+type ListTransactionViewsRow struct {
+	ID                 int64
+	Kind               string
+	AmountCents        int64
+	Description        string
+	OccurredAt         time.Time
+	Status             string
+	CreatedAt          time.Time
+	AccountName        string
+	CategoryName       *string
+	ParentCategoryName *string
+}
+
+// Extrato: lançamentos confirmados mais recentes primeiro, com nomes de conta e categoria.
+func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionViewsParams) ([]ListTransactionViewsRow, error) {
+	rows, err := q.db.Query(ctx, listTransactionViews, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTransactionViewsRow{}
+	for rows.Next() {
+		var i ListTransactionViewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.AmountCents,
+			&i.Description,
+			&i.OccurredAt,
+			&i.Status,
+			&i.CreatedAt,
+			&i.AccountName,
+			&i.CategoryName,
+			&i.ParentCategoryName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const softDeleteTransaction = `-- name: SoftDeleteTransaction :execrows
+UPDATE transactions SET deleted_at = now(), updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeleteTransaction(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteTransaction, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

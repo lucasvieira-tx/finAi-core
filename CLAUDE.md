@@ -14,7 +14,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 ## Estado atual
 
 - **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
-- Fase 2 em andamento: bot do Telegram conectado (whitelist, idempotência, /start, /ajuda).
+- Fase 2 em andamento: bot com /gasto, /receita, /saldo, /extrato, /desfazer, /categorias. Falta o deploy na VPS.
 
 ## Onde está cada coisa
 
@@ -86,6 +86,10 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 - `internal/store/postgres` — `Open`, `Migrate`, `Store` (embute `sqlcgen.Queries`)
   - `queries/*.sql` → `make sqlc` → `sqlcgen/` (gerado, **não editar**)
   - `pgtest` — `pgtest.New(t)` devolve a URL de um banco novo e isolado para testes
+- `internal/domain/money` — `Parse("1.234,56")` → 123456 centavos; `Format(123456)` → "R$ 1.234,56"
+- `internal/app` — casos de uso (`Ledger`: Add, Statement, Balances, LastCreated, Delete,
+  Categories). Recebe um `LedgerStore` (interface) e um relógio injetável; devolve erros de
+  negócio (`CategoryNotFoundError`, `ErrNotFound`…) que o transporte traduz em mensagens
 - `internal/transport/telegram` — bot (long polling). Para um comando novo:
   `d.HandleCommand(telegram.Command{Name, Description, Usage, Handler})`; para botões:
   `d.HandleCallback("prefixo", h)` com `CallbackData` = `"prefixo:dados"` (≤ 64 bytes).

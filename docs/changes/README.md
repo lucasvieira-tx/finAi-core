@@ -13,3 +13,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0004 | [Integração contínua (GitHub Actions)](0004-fase-1-ci.md) | 1 | 0.2.0 | `chore/f1-ci` |
 | 0005 | [Plano da Fase 2 e ajustes de fluxo](0005-fase-2-plano.md) | 2 | 0.3.0 | `docs/f2-plano` |
 | 0006 | [Bot do Telegram: conexão, whitelist e idempotência](0006-fase-2-telegram-bot.md) | 2 | 0.3.0 | `feat/f2-telegram-bot` |
+| 0007 | [Comandos de lançamento](0007-fase-2-comandos-lancamento.md) | 2 | 0.3.0 | `feat/f2-comandos-lancamento` |

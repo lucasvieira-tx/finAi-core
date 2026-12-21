@@ -38,7 +38,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 |---|---|
 | `docs/f2-plano` ✅ | ADRs 0006/0007, este plano, ajustes no WORKFLOW (tags, PRs empilhados) |
 | `feat/f2-telegram-bot` ✅ | Conexão com o bot (long polling), whitelist do `TELEGRAM_ALLOWED_USER_ID`, idempotência por `update_id`, `/start`, `/ajuda`, recuperação de pânico nos handlers |
-| `feat/f2-comandos-lancamento` | `internal/domain/money` (parse/format BRL: `45`, `45,90`, `1.234,56`, `R$ 10`); `/gasto` e `/receita` com `#categoria` opcional; `/saldo`; `/extrato` (paginado com botões); `/desfazer` |
+| `feat/f2-comandos-lancamento` ✅ | `internal/domain/money` (parse/format BRL: `45`, `45,90`, `1.234,56`, `R$ 10`); `/gasto` e `/receita` com `#categoria` opcional; `/saldo`; `/extrato` (paginado com botões); `/desfazer`; `/categorias` (só leitura, adicionado) |
 | `chore/f2-deploy-vps` | Publicação da imagem no GHCR ao criar tag; `deploy/docker-compose.prod.yml`; `deploy/README.md` (guia da VPS) |
 
 **Exemplos de uso ao final da fase:**
