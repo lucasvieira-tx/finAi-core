@@ -46,6 +46,8 @@ type Ledger interface {
 	PayBill(ctx context.Context, cardID, fromID, cents int64) (app.TxView, error)
 	Edit(ctx context.Context, id int64, following bool, ch app.Change) (app.TxView, error)
 	DeleteConfirmed(ctx context.Context, id int64, following bool) error
+	Attachment(ctx context.Context, txID int64) (app.Attachment, error)
+	SetAttachmentFileID(ctx context.Context, id int64, fileID string) error
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -82,6 +84,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 
 	d.HandleCallback("extrato", h.statementPage)
 	d.HandleCallback("desfazer", h.undo)
+	d.HandleCallback(anxPrefix, h.attachment)
 }
 
 // ---- /gasto e /receita ----
@@ -178,7 +181,7 @@ func (h *ledgerHandlers) add(kind app.Kind, usage string) HandlerFunc {
 		}
 		return c.Reply(ctx, Reply{
 			Text:    fmt.Sprintf("✅ <b>%s</b>\n%s%s", title, h.card(v), h.billHint(ctx, v)),
-			Buttons: doneButtons(v.ID),
+			Buttons: doneButtons(v),
 		})
 	}
 }
@@ -297,6 +300,9 @@ func (h *ledgerHandlers) statementView(ctx context.Context, page int) (Reply, []
 		}
 		if t.Description != "" {
 			fmt.Fprintf(&b, " — %s", html.EscapeString(t.Description))
+		}
+		if t.HasAttachment {
+			b.WriteString(" 📎")
 		}
 		b.WriteString("\n")
 	}

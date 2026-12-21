@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -93,12 +94,12 @@ func TestMediaRouting(t *testing.T) {
 func TestMediaIsNotAnAnswer(t *testing.T) {
 	b := newLedgerBot(t)
 	q := asked(t, b.click(t, button(t, one(t, b.send(t, "/categorias")).Reply, "Nova")))
-	req := Request{UpdateID: 500, UserID: owner, ChatID: 99, MessageID: 600, ReplyToMessageID: q.MessageID, Media: &Media{Kind: MediaPhoto}}
+	req := Request{UpdateID: 500, UserID: owner, ChatID: 99, MessageID: 600, ReplyToMessageID: q.MessageID, Media: &Media{Kind: MediaFile, MIME: "application/pdf"}}
 	before := len(b.client.all())
 	b.d.Dispatch(t.Context(), req)
 	out := b.client.all()[before:]
-	if len(out) != 1 || !strings.Contains(out[0].Reply.Text, "fotos") {
-		t.Fatalf("foto como resposta: %+v", out)
+	if len(out) != 1 || !strings.Contains(out[0].Reply.Text, "PDF") {
+		t.Fatalf("arquivo como resposta: %+v", out)
 	}
 }
 
@@ -150,5 +151,51 @@ func TestBotClientDownload(t *testing.T) {
 		if !errors.Is(err, ErrDownload) || strings.Contains(err.Error(), testToken) {
 			t.Errorf("%s: %v", id, err)
 		}
+	}
+}
+
+// TestBotClientSendPhoto: por file_id (campo de texto) e pelos bytes (upload), devolvendo o
+// file_id da maior versão; erro sem o texto da biblioteca.
+func TestBotClientSendPhoto(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/bot"+testToken+"/sendPhoto" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = r.ParseMultipartForm(1 << 20)
+		if f, h, err := r.FormFile("photo"); err == nil {
+			data, _ := io.ReadAll(f)
+			got = append(got, "upload:"+h.Filename+":"+string(data))
+		} else {
+			got = append(got, "id:"+r.FormValue("photo"))
+		}
+		if r.FormValue("photo") == "ruim" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error_code": 400, "description": "Bad Request " + testToken})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{
+			"message_id": 1, "date": 0, "chat": map[string]any{"id": 99, "type": "private"},
+			"photo": []map[string]any{{"file_id": "pequena", "file_unique_id": "a", "width": 90, "height": 90},
+				{"file_id": "grande", "file_unique_id": "b", "width": 1280, "height": 1280}},
+		}})
+	}))
+	t.Cleanup(srv.Close)
+	b, err := bot.New(testToken, bot.WithServerURL(srv.URL), bot.WithSkipGetMe())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := botClient{b: b}
+	if id, err := c.SendPhoto(t.Context(), 99, Photo{FileID: "abc"}); err != nil || id != "grande" {
+		t.Errorf("por file_id: %q %v", id, err)
+	}
+	if id, err := c.SendPhoto(t.Context(), 99, Photo{Data: []byte("png!"), MIME: "image/png"}); err != nil || id != "grande" {
+		t.Errorf("upload: %q %v", id, err)
+	}
+	if _, err := c.SendPhoto(t.Context(), 99, Photo{FileID: "ruim"}); !errors.Is(err, ErrSendPhoto) || strings.Contains(err.Error(), testToken) {
+		t.Errorf("erro: %v", err)
+	}
+	if strings.Join(got, ",") != "id:abc,upload:comprovante.png:png!,id:ruim" {
+		t.Errorf("requisições: %v", got)
 	}
 }

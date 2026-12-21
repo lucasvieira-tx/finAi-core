@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -189,4 +190,43 @@ func downloadError(ctx context.Context, step string) error {
 		return fmt.Errorf("%w (%s): %w", ErrDownload, step, ctx.Err())
 	}
 	return fmt.Errorf("%w (%s)", ErrDownload, step)
+}
+
+// ---- envio de foto (comprovante, ADR 0012) ----
+
+// Photo é uma foto a enviar: pelo FileID (já está no Telegram) ou pelos bytes.
+type Photo struct {
+	FileID  string
+	Data    []byte
+	MIME    string
+	Caption string // HTML
+}
+
+// ErrSendPhoto: o envio da foto falhou (sem o texto da biblioteca).
+var ErrSendPhoto = errors.New("telegram: falha ao enviar foto")
+
+// SendPhoto envia a foto e devolve o file_id que o Telegram deu a ela.
+func (c *Ctx) SendPhoto(ctx context.Context, p Photo) (string, error) {
+	return c.client.SendPhoto(ctx, c.ChatID, p)
+}
+
+var photoExt = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+func (c botClient) SendPhoto(ctx context.Context, chatID int64, p Photo) (string, error) {
+	var in models.InputFile = &models.InputFileString{Data: p.FileID}
+	if p.FileID == "" {
+		ext := photoExt[p.MIME]
+		if ext == "" {
+			ext = ".jpg"
+		}
+		in = &models.InputFileUpload{Filename: "comprovante" + ext, Data: bytes.NewReader(p.Data)}
+	}
+	m, err := c.b.SendPhoto(ctx, &bot.SendPhotoParams{ChatID: chatID, Photo: in, Caption: p.Caption, ParseMode: models.ParseModeHTML})
+	if err != nil {
+		return "", ErrSendPhoto
+	}
+	if len(m.Photo) == 0 {
+		return "", nil
+	}
+	return m.Photo[len(m.Photo)-1].FileID, nil
 }

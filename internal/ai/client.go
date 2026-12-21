@@ -8,6 +8,7 @@ package ai
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,7 +36,7 @@ var (
 // Recorder grava e soma chamadas (implementado por sqlcgen.Queries).
 type Recorder interface {
 	RecordAICall(ctx context.Context, arg sqlcgen.RecordAICallParams) error
-	AIUsageSince(ctx context.Context, since time.Time) (sqlcgen.AIUsageSinceRow, error)
+	AIUsageByPurposeSince(ctx context.Context, since time.Time) ([]sqlcgen.AIUsageByPurposeSinceRow, error)
 }
 
 // Config do cliente. Preços e teto em micro-dólares.
@@ -49,11 +50,16 @@ type Config struct {
 	Timeout            time.Duration // padrão 15s
 	// Áudio (ADR 0011). Sem TranscribeModel, Transcribe devolve ErrNotConfigured.
 	TranscribeModel       string
-	PriceTranscribePerMin int64            // micro-dólares por minuto de áudio
-	MediaTimeout          time.Duration    // áudio e imagem; padrão 30s
-	BaseURL               string           // vazio = API oficial; usado nos testes
-	Location              *time.Location   // fuso para "início do mês"
-	Now                   func() time.Time // relógio; nil = time.Now
+	PriceTranscribePerMin int64         // micro-dólares por minuto de áudio
+	MediaTimeout          time.Duration // áudio e imagem; padrão 30s
+	// Imagem (ADR 0011 §2). VisionModel vazio = Model (com os mesmos preços).
+	VisionEnabled          bool
+	VisionModel            string
+	PriceVisionInputPer1M  int64
+	PriceVisionOutputPer1M int64
+	BaseURL                string           // vazio = API oficial; usado nos testes
+	Location               *time.Location   // fuso para "início do mês"
+	Now                    func() time.Time // relógio; nil = time.Now
 }
 
 // Client chama a OpenAI.
@@ -72,6 +78,10 @@ func New(cfg Config, rec Recorder, log *slog.Logger) *Client {
 	if cfg.MediaTimeout <= 0 {
 		cfg.MediaTimeout = 30 * time.Second
 	}
+	if cfg.VisionModel == "" {
+		cfg.VisionModel = cfg.Model
+		cfg.PriceVisionInputPer1M, cfg.PriceVisionOutputPer1M = cfg.PriceInputPer1M, cfg.PriceOutputPer1M
+	}
 	if cfg.Location == nil {
 		cfg.Location = time.UTC
 	}
@@ -88,6 +98,18 @@ func New(cfg Config, rec Recorder, log *slog.Logger) *Client {
 // Enabled indica se a IA está ligada.
 func (c *Client) Enabled() bool { return c.cfg.Enabled }
 
+// CanReadImages indica se a leitura de imagens (comprovantes) está ligada.
+func (c *Client) CanReadImages() bool { return c.cfg.Enabled && c.cfg.VisionEnabled }
+
+// PurposeReadReceipt é a finalidade da leitura de comprovantes (foto).
+const PurposeReadReceipt = "read_receipt"
+
+// Image é uma imagem enviada junto com o texto do usuário.
+type Image struct {
+	Data []byte
+	MIME string // image/jpeg, image/png ou image/webp
+}
+
 // Request é uma chamada de saída estruturada.
 type Request struct {
 	Purpose         string         // gravado em ai_calls (ex.: "extract_transaction")
@@ -96,12 +118,26 @@ type Request struct {
 	SchemaName      string         // [a-zA-Z0-9_-], até 64
 	Schema          map[string]any // JSON Schema (subset do strict mode: todos os campos required, additionalProperties=false)
 	MaxOutputTokens int64          // padrão 800
+	Image           *Image         // opcional: usa o modelo de imagem e o timeout de mídia
 }
 
 // Structured faz a chamada e decodifica o JSON da resposta em out (campos desconhecidos = erro).
 func (c *Client) Structured(ctx context.Context, req Request, out any) error {
 	if !c.cfg.Enabled {
 		return ErrDisabled
+	}
+	model, priceIn, priceOut, timeout := c.cfg.Model, c.cfg.PriceInputPer1M, c.cfg.PriceOutputPer1M, c.cfg.Timeout
+	user := openai.UserMessage(req.User)
+	if req.Image != nil {
+		if !c.cfg.VisionEnabled {
+			return ErrNotConfigured
+		}
+		model, priceIn, priceOut, timeout = c.cfg.VisionModel, c.cfg.PriceVisionInputPer1M, c.cfg.PriceVisionOutputPer1M, c.cfg.MediaTimeout
+		url := "data:" + req.Image.MIME + ";base64," + base64.StdEncoding.EncodeToString(req.Image.Data)
+		user = openai.UserMessage([]openai.ChatCompletionContentPartUnionParam{
+			openai.TextContentPart(req.User),
+			openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{URL: url, Detail: "high"}),
+		})
 	}
 	usage, err := c.MonthUsage(ctx)
 	if err != nil {
@@ -114,15 +150,15 @@ func (c *Client) Structured(ctx context.Context, req Request, out any) error {
 		req.MaxOutputTokens = 800
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, c.cfg.Timeout)
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	start := time.Now()
 	resp, err := c.oc.Chat.Completions.New(callCtx, openai.ChatCompletionNewParams{
-		Model: c.cfg.Model,
+		Model: model,
 		Messages: []openai.ChatCompletionMessageParamUnion{
 			openai.SystemMessage(req.System),
-			openai.UserMessage(req.User),
+			user,
 		},
 		ResponseFormat: openai.ChatCompletionNewParamsResponseFormatUnion{
 			OfJSONSchema: &shared.ResponseFormatJSONSchemaParam{
@@ -137,7 +173,7 @@ func (c *Client) Structured(ctx context.Context, req Request, out any) error {
 	})
 	latency := time.Since(start)
 
-	rec := sqlcgen.RecordAICallParams{Purpose: req.Purpose, Model: c.cfg.Model, LatencyMs: clampInt32(latency.Milliseconds())}
+	rec := sqlcgen.RecordAICallParams{Purpose: req.Purpose, Model: model, LatencyMs: clampInt32(latency.Milliseconds())}
 	if err != nil {
 		kind := "unavailable"
 		if errors.Is(callCtx.Err(), context.DeadlineExceeded) {
@@ -154,7 +190,7 @@ func (c *Client) Structured(ctx context.Context, req Request, out any) error {
 
 	rec.InputTokens = clampInt32(resp.Usage.PromptTokens)
 	rec.OutputTokens = clampInt32(resp.Usage.CompletionTokens)
-	rec.CostMicroUsd = Cost(resp.Usage.PromptTokens, resp.Usage.CompletionTokens, c.cfg.PriceInputPer1M, c.cfg.PriceOutputPer1M)
+	rec.CostMicroUsd = Cost(resp.Usage.PromptTokens, resp.Usage.CompletionTokens, priceIn, priceOut)
 
 	failure := func(kind string, e error) error {
 		c.record(ctx, rec, kind)
@@ -205,17 +241,31 @@ type Usage struct {
 	CostMicro   int64
 	BudgetMicro int64
 	MonthStart  time.Time
+	ByPurpose   []PurposeUsage // maior custo primeiro
+}
+
+// PurposeUsage é o consumo de uma finalidade (ex.: "transcribe").
+type PurposeUsage struct {
+	Purpose   string
+	Calls     int64
+	CostMicro int64
 }
 
 // MonthUsage soma as chamadas desde o início do mês (no fuso configurado).
 func (c *Client) MonthUsage(ctx context.Context) (Usage, error) {
 	now := c.cfg.Now().In(c.cfg.Location)
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, c.cfg.Location)
-	row, err := c.rec.AIUsageSince(ctx, start)
+	rows, err := c.rec.AIUsageByPurposeSince(ctx, start)
 	if err != nil {
 		return Usage{}, err
 	}
-	return Usage{Enabled: c.cfg.Enabled, Calls: row.Calls, CostMicro: row.CostMicroUsd, BudgetMicro: c.cfg.MonthlyBudgetMicro, MonthStart: start}, nil
+	u := Usage{Enabled: c.cfg.Enabled, BudgetMicro: c.cfg.MonthlyBudgetMicro, MonthStart: start}
+	for _, r := range rows {
+		u.Calls += r.Calls
+		u.CostMicro += r.CostMicroUsd
+		u.ByPurpose = append(u.ByPurpose, PurposeUsage{Purpose: r.Purpose, Calls: r.Calls, CostMicro: r.CostMicroUsd})
+	}
+	return u, nil
 }
 
 func clampInt32(v int64) int32 {

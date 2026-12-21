@@ -53,12 +53,19 @@ type Config struct {
 	// Áudio (ADR 0011): sem o modelo, o bot não transcreve. O preço é obrigatório com o modelo.
 	OpenAITranscribeModel string `env:"OPENAI_TRANSCRIBE_MODEL"`
 	OpenAIPriceTranscribe string `env:"OPENAI_PRICE_TRANSCRIBE_PER_MIN"` // US$ por minuto de áudio
+	// Foto (ADR 0011): sem OPENAI_VISION_MODEL usa OPENAI_MODEL e os mesmos preços.
+	AIVisionEnabled         bool   `env:"AI_VISION_ENABLED" envDefault:"true"`
+	OpenAIVisionModel       string `env:"OPENAI_VISION_MODEL"`
+	OpenAIVisionPriceInput  string `env:"OPENAI_VISION_PRICE_INPUT_PER_1M"`
+	OpenAIVisionPriceOutput string `env:"OPENAI_VISION_PRICE_OUTPUT_PER_1M"`
 
 	// Valores derivados em Load (micro-dólares).
-	AIPriceInputMicro  int64 `env:"-"`
-	AIPriceOutputMicro int64 `env:"-"`
-	AIBudgetMicro      int64 `env:"-"`
-	AITranscribeMicro  int64 `env:"-"` // por minuto
+	AIPriceInputMicro   int64 `env:"-"`
+	AIPriceOutputMicro  int64 `env:"-"`
+	AIBudgetMicro       int64 `env:"-"`
+	AITranscribeMicro   int64 `env:"-"` // por minuto
+	AIVisionInputMicro  int64 `env:"-"`
+	AIVisionOutputMicro int64 `env:"-"`
 
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
@@ -162,6 +169,15 @@ func (c *Config) validateAI() []error {
 	if c.OpenAITranscribeModel != "" {
 		if c.AITranscribeMicro, err = ai.ParseUSD(c.OpenAIPriceTranscribe); err != nil {
 			errs = append(errs, fmt.Errorf("OPENAI_PRICE_TRANSCRIBE_PER_MIN inválido %q (US$ por minuto de áudio, ex.: 0.006)", c.OpenAIPriceTranscribe))
+		}
+	}
+	c.OpenAIVisionModel = strings.TrimSpace(c.OpenAIVisionModel)
+	if c.OpenAIVisionModel != "" {
+		if c.AIVisionInputMicro, err = ai.ParseUSD(c.OpenAIVisionPriceInput); err != nil {
+			errs = append(errs, fmt.Errorf("OPENAI_VISION_PRICE_INPUT_PER_1M inválido %q (US$ por 1M tokens, obrigatório com OPENAI_VISION_MODEL)", c.OpenAIVisionPriceInput))
+		}
+		if c.AIVisionOutputMicro, err = ai.ParseUSD(c.OpenAIVisionPriceOutput); err != nil {
+			errs = append(errs, fmt.Errorf("OPENAI_VISION_PRICE_OUTPUT_PER_1M inválido %q (US$ por 1M tokens, obrigatório com OPENAI_VISION_MODEL)", c.OpenAIVisionPriceOutput))
 		}
 	}
 	return errs

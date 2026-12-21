@@ -14,11 +14,14 @@ import (
 
 // fakeAI devolve o JSON configurado e guarda a última requisição.
 type fakeAI struct {
-	out   map[string]any
-	err   error
-	calls int
-	last  ai.Request
+	out      map[string]any
+	err      error
+	calls    int
+	last     ai.Request
+	noImages bool // CanReadImages = false
 }
+
+func (f *fakeAI) CanReadImages() bool { return !f.noImages }
 
 func (f *fakeAI) Structured(_ context.Context, req ai.Request, out any) error {
 	f.calls++

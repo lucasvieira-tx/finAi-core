@@ -12,10 +12,13 @@ import (
 )
 
 type fakeAI struct {
-	out  map[string]any
-	err  error
-	last ai.Request
+	out      map[string]any
+	err      error
+	last     ai.Request
+	noImages bool
 }
+
+func (f *fakeAI) CanReadImages() bool { return !f.noImages }
 
 func (f *fakeAI) Structured(_ context.Context, req ai.Request, out any) error {
 	f.last = req

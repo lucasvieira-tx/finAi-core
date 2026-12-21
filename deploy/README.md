@@ -99,8 +99,8 @@ No Telegram, mande `/start` e depois `/gasto 1 teste` e `/desfazer`.
 
 ```bash
 cd ~/finai
-sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.6.0/' .env
-curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.6.0/deploy/docker-compose.prod.yml
+sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.7.0/' .env
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.7.0/deploy/docker-compose.prod.yml
 docker compose pull app && docker compose up -d
 docker compose logs --tail 50 app   # as migrations novas rodam sozinhas na subida
 ```
@@ -129,6 +129,14 @@ Sem a chave o bot funciona normalmente com os comandos e avisa que a IA está de
 copie o preço dele por minuto. No `.env`, preencha `OPENAI_TRANSCRIBE_MODEL` e
 `OPENAI_PRICE_TRANSCRIBE_PER_MIN` e rode `docker compose up -d`. O log da subida mostra
 `audio=true`. No Telegram, grave "gastei dez no café".
+
+**Foto de comprovante (a partir da 0.6.0):** já vem ligada e usa o `OPENAI_MODEL`, que precisa
+aceitar imagem (confira na página do modelo). Para usar outro modelo nas fotos, preencha
+`OPENAI_VISION_MODEL` com os dois preços dele (`OPENAI_VISION_PRICE_INPUT_PER_1M` e
+`OPENAI_VISION_PRICE_OUTPUT_PER_1M`). Para desligar, `AI_VISION_ENABLED=false`. O log da subida
+mostra `photo=true`. No Telegram, mande a foto de um cupom e depois `/uso`.
+As fotos ficam no PostgreSQL (tabela `attachments`) e entram no backup do banco; os bytes das
+fotos de lançamentos excluídos somem depois de 30 dias.
 
 ## 7. Backup manual (até a Fase 8 automatizar)
 

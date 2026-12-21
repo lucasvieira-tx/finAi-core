@@ -33,6 +33,7 @@ type Client interface {
 	AnswerCallback(ctx context.Context, callbackID, text string) error
 	ChatAction(ctx context.Context, chatID int64, action string) error
 	Download(ctx context.Context, fileID string, maxBytes int64) ([]byte, error)
+	SendPhoto(ctx context.Context, chatID int64, p Photo) (fileID string, err error)
 }
 
 // botClient implementa Client sobre a biblioteca go-telegram/bot. http baixa os arquivos.

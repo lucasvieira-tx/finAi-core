@@ -95,6 +95,7 @@ type LedgerStore interface {
 	CardPeriodTotal(ctx context.Context, arg sqlcgen.CardPeriodTotalParams) (int64, error)
 	EditConfirmedTransactions(ctx context.Context, arg sqlcgen.EditConfirmedTransactionsParams) (int64, error)
 	SoftDeleteConfirmedTransactions(ctx context.Context, arg sqlcgen.SoftDeleteConfirmedTransactionsParams) (int64, error)
+	AttachmentStore
 }
 
 // Ledger registra e consulta lançamentos.
@@ -138,6 +139,7 @@ type TxView struct {
 	InstallmentN     int   // 0 se não é parcela
 	InstallmentTotal int   // 0 se não é parcela
 	GroupTotalCents  int64 // soma das parcelas (só no Get)
+	HasAttachment    bool  // tem comprovante (Get e extrato)
 }
 
 // Installment indica se é parcela de um parcelamento.
@@ -245,6 +247,7 @@ func (l *Ledger) Get(ctx context.Context, id int64) (TxView, error) {
 	}
 	v := view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.TransferAccountName, r.CategoryName, r.ParentCategoryName)
 	v.Status, v.AccountID, v.GroupTotalCents, v.Source = r.Status, r.AccountID, r.GroupTotalCents, Source(r.Source)
+	v.HasAttachment = r.HasAttachment
 	if r.InstallmentN != nil && r.InstallmentTotal != nil {
 		v.InstallmentN, v.InstallmentTotal = int(*r.InstallmentN), int(*r.InstallmentTotal)
 	}
@@ -345,6 +348,7 @@ func (l *Ledger) Statement(ctx context.Context, page, size int) ([]TxView, bool,
 	out := make([]TxView, len(rows))
 	for i, r := range rows {
 		out[i] = view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.TransferAccountName, r.CategoryName, r.ParentCategoryName)
+		out[i].HasAttachment = r.HasAttachment
 		if r.InstallmentN != nil && r.InstallmentTotal != nil {
 			out[i].InstallmentN, out[i].InstallmentTotal = int(*r.InstallmentN), int(*r.InstallmentTotal)
 		}

@@ -111,10 +111,15 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 
 		TranscribeModel:       cfg.OpenAITranscribeModel,
 		PriceTranscribePerMin: cfg.AITranscribeMicro,
+
+		VisionEnabled:          cfg.AIVisionEnabled,
+		VisionModel:            cfg.OpenAIVisionModel,
+		PriceVisionInputPer1M:  cfg.AIVisionInputMicro,
+		PriceVisionOutputPer1M: cfg.AIVisionOutputMicro,
 	}, store.Queries, log)
 	if cfg.AIEnabled() {
 		log.Info("IA ligada", "model", cfg.OpenAIModel, "monthly_budget", ai.FormatUSD(cfg.AIBudgetMicro),
-			"audio", aiClient.CanTranscribe())
+			"audio", aiClient.CanTranscribe(), "photo", aiClient.CanReadImages())
 	} else {
 		log.Info("IA desligada (sem OPENAI_API_KEY ou AI_ENABLED=false)")
 	}
@@ -147,6 +152,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 			return nil
 		},
 		tgBot.Run,
+		func(ctx context.Context) error {
+			purgeAttachments(ctx, ledger, log)
+			return nil
+		},
 	)
 	if err != nil {
 		return err
@@ -154,6 +163,25 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 
 	log.Info("encerrado")
 	return nil
+}
+
+// purgeAttachments apaga, ao subir e a cada 24h, os bytes dos comprovantes de lançamentos
+// excluídos há mais de 30 dias (ADR 0012). Falhas só vão para o log.
+func purgeAttachments(ctx context.Context, l *app.Ledger, log *slog.Logger) {
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		if n, err := l.PurgeAttachments(ctx); err != nil && ctx.Err() == nil {
+			log.Error("falha ao limpar comprovantes excluídos", "err", err)
+		} else if n > 0 {
+			log.Info("comprovantes excluídos limpos", "count", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // runAll roda as funções em paralelo. A primeira que retornar erro cancela as demais;

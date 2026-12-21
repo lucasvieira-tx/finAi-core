@@ -1,7 +1,7 @@
 # 0018 — Plano da Fase 5 (áudio e foto)
 
 - **Fase:** 5
-- **Versão:** 0.6.0 (em andamento)
+- **Versão:** 0.6.0
 - **Branch:** `docs/f5-plano`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0011, 0012

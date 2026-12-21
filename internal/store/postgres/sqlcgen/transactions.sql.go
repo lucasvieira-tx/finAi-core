@@ -223,6 +223,59 @@ func (q *Queries) EditConfirmedTransactions(ctx context.Context, arg EditConfirm
 	return result.RowsAffected(), nil
 }
 
+const findSimilarTransactions = `-- name: FindSimilarTransactions :many
+SELECT t.id, t.description, t.occurred_at
+FROM transactions t
+WHERE t.deleted_at IS NULL AND t.kind = $1
+  AND t.occurred_at >= $2 AND t.occurred_at < $3
+  AND (t.installment_n IS NULL OR t.installment_n = 1)
+  AND (t.amount_cents = $4 OR (t.installment_group_id IS NOT NULL AND
+       (SELECT SUM(g.amount_cents) FROM transactions g
+        WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL) = $4))
+ORDER BY t.id DESC
+LIMIT 10
+`
+
+type FindSimilarTransactionsParams struct {
+	Kind        string
+	DayStart    time.Time
+	DayEnd      time.Time
+	AmountCents int64
+}
+
+type FindSimilarTransactionsRow struct {
+	ID          int64
+	Description string
+	OccurredAt  time.Time
+}
+
+// Candidatos a comprovante repetido: mesmo tipo e valor (total do parcelamento, se houver) no
+// mesmo dia. A descrição parecida é conferida no código.
+func (q *Queries) FindSimilarTransactions(ctx context.Context, arg FindSimilarTransactionsParams) ([]FindSimilarTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, findSimilarTransactions,
+		arg.Kind,
+		arg.DayStart,
+		arg.DayEnd,
+		arg.AmountCents,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindSimilarTransactionsRow{}
+	for rows.Next() {
+		var i FindSimilarTransactionsRow
+		if err := rows.Scan(&i.ID, &i.Description, &i.OccurredAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getLastCreatedTransactionID = `-- name: GetLastCreatedTransactionID :one
 SELECT id FROM transactions
 WHERE deleted_at IS NULL AND status = 'confirmed'
@@ -273,6 +326,9 @@ SELECT
     t.category_id, t.account_id, t.installment_group_id, t.installment_n, t.installment_total,
     COALESCE((SELECT SUM(g.amount_cents) FROM transactions g
               WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL), 0)::BIGINT AS group_total_cents,
+    EXISTS (SELECT 1 FROM attachments an
+            WHERE an.deleted_at IS NULL AND (an.transaction_id = t.id OR an.transaction_id IN
+                (SELECT g.id FROM transactions g WHERE g.installment_group_id = t.installment_group_id))) AS has_attachment,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -300,6 +356,7 @@ type GetTransactionViewRow struct {
 	InstallmentN        *int16
 	InstallmentTotal    *int16
 	GroupTotalCents     int64
+	HasAttachment       bool
 	AccountName         string
 	TransferAccountName *string
 	CategoryName        *string
@@ -324,6 +381,7 @@ func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransact
 		&i.InstallmentN,
 		&i.InstallmentTotal,
 		&i.GroupTotalCents,
+		&i.HasAttachment,
 		&i.AccountName,
 		&i.TransferAccountName,
 		&i.CategoryName,
@@ -336,6 +394,9 @@ const listTransactionViews = `-- name: ListTransactionViews :many
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
     t.installment_n, t.installment_total,
+    EXISTS (SELECT 1 FROM attachments an
+            WHERE an.deleted_at IS NULL AND (an.transaction_id = t.id OR an.transaction_id IN
+                (SELECT g.id FROM transactions g WHERE g.installment_group_id = t.installment_group_id))) AS has_attachment,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -365,6 +426,7 @@ type ListTransactionViewsRow struct {
 	CreatedAt           time.Time
 	InstallmentN        *int16
 	InstallmentTotal    *int16
+	HasAttachment       bool
 	AccountName         string
 	TransferAccountName *string
 	CategoryName        *string
@@ -392,6 +454,7 @@ func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionV
 			&i.CreatedAt,
 			&i.InstallmentN,
 			&i.InstallmentTotal,
+			&i.HasAttachment,
 			&i.AccountName,
 			&i.TransferAccountName,
 			&i.CategoryName,

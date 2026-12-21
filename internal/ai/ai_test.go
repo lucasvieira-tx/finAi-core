@@ -32,15 +32,26 @@ func (f *fakeRecorder) RecordAICall(_ context.Context, p sqlcgen.RecordAICallPar
 	return nil
 }
 
-func (f *fakeRecorder) AIUsageSince(_ context.Context, since time.Time) (sqlcgen.AIUsageSinceRow, error) {
+func (f *fakeRecorder) AIUsageByPurposeSince(_ context.Context, since time.Time) ([]sqlcgen.AIUsageByPurposeSinceRow, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lastSince = since
-	total := f.baseCost
-	for _, c := range f.calls {
-		total += c.CostMicroUsd
+	var rows []sqlcgen.AIUsageByPurposeSinceRow
+	if f.baseCost > 0 {
+		rows = append(rows, sqlcgen.AIUsageByPurposeSinceRow{Purpose: "antes", CostMicroUsd: f.baseCost})
 	}
-	return sqlcgen.AIUsageSinceRow{Calls: int64(len(f.calls)), CostMicroUsd: total}, nil
+	idx := map[string]int{}
+	for _, c := range f.calls {
+		i, ok := idx[c.Purpose]
+		if !ok {
+			i = len(rows)
+			idx[c.Purpose] = i
+			rows = append(rows, sqlcgen.AIUsageByPurposeSinceRow{Purpose: c.Purpose})
+		}
+		rows[i].Calls++
+		rows[i].CostMicroUsd += c.CostMicroUsd
+	}
+	return rows, nil
 }
 
 // fakeOpenAI responde /chat/completions com o que a função devolver.
