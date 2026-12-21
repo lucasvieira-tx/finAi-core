@@ -1,7 +1,7 @@
 # 0025 — /relatorio do mês com gráficos e insights
 
 - **Fase:** 6
-- **Versão:** 0.7.0 (em andamento)
+- **Versão:** 0.7.0
 - **Branch:** `feat/f6-relatorio`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0013 (§5), 0014

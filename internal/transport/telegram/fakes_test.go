@@ -12,13 +12,14 @@ import (
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 type sent struct {
-	Kind      string // send | edit | answer | photo
+	Kind      string // send | edit | answer | photo | document
 	ChatID    int64
 	MessageID int
 	Reply     Reply
 	Callback  string
-	Text      string // texto do answer
-	Photo     Photo  // só em photo
+	Text      string   // texto do answer
+	Photo     Photo    // só em photo
+	Doc       Document // só em document
 }
 
 type fakeClient struct {
@@ -38,6 +39,13 @@ func (f *fakeClient) SendPhoto(_ context.Context, chatID int64, p Photo) (string
 	}
 	f.out = append(f.out, sent{Kind: "photo", ChatID: chatID, Photo: p})
 	return fmt.Sprintf("sent-%d", len(f.out)), f.err
+}
+
+func (f *fakeClient) SendDocument(_ context.Context, chatID int64, doc Document) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.out = append(f.out, sent{Kind: "document", ChatID: chatID, Doc: doc})
+	return f.err
 }
 
 func (f *fakeClient) ChatAction(_ context.Context, _ int64, action string) error {

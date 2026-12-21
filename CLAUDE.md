@@ -21,6 +21,8 @@ Não há dashboard web. Roda em Docker numa VPS.
   `@conta`, `/transferir`, cartão com `/fatura`/`/pagar` e parcelas (ADR 0010), ✏️ Editar.
 - Fase 5 (v0.6.0): voz → transcrição → texto livre; foto do comprovante → lançamento pendente com
   a foto em `attachments` (ADRs 0011 e 0012), 📎 Comprovante, aviso de repetido, `/uso` por finalidade.
+- Fase 6 (v0.7.0): períodos e filtros em `/gastos`, `/receitas`, `/extrato`; perguntas no texto
+  livre e na voz (ADR 0013); `/relatorio` com gráficos e insights; `/exportar` CSV/PDF (ADR 0014).
 
 ## Onde está cada coisa
 
@@ -131,7 +133,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `ParseMonth`/`Period.IsMonth` para comandos que exigem um mês
 - `internal/report` — gráficos PNG com `gonum/plot` (ADR 0014): `CategoryChart`, `MonthsChart`
   (1200×750, 150 DPI; `ErrNoData` sem dados). Só recebe dados prontos: não acessa banco nem IA.
-  No bot, `/relatorio` e o botão `rel:aamm` (`telegram/report.go`) mandam o texto e os PNG
+  No bot, `/relatorio` e o botão `rel:aamm` (`telegram/report.go`) mandam o texto e os PNG.
+  `report.CSV` (Excel BR; `SafeCell` contra fórmulas) e `report.PDF` (fpdf + gofont, até
+  `app.MaxPDFRows`); `/exportar` usa `Ledger.ExportRows` e `c.SendDocument(ctx, telegram.Document{…})`
 - `internal/app/edit.go` — `Edit(id, following, Change{…})` e `DeleteConfirmed`: só confirmados;
   `following` = esta parcela e as próximas; data desloca mantendo a hora; categoria ensina regra.
   Botões do confirmado: `doneButtons(v)` (↩️ Desfazer + ✏️ Editar, prefixo `ed:`; + 📎 se houver comprovante)

@@ -22,6 +22,7 @@ type QueryStore interface {
 	SumFiltered(ctx context.Context, arg sqlcgen.SumFilteredParams) (sqlcgen.SumFilteredRow, error)
 	SumFilteredByCategory(ctx context.Context, arg sqlcgen.SumFilteredByCategoryParams) ([]sqlcgen.SumFilteredByCategoryRow, error)
 	ListFilteredViews(ctx context.Context, arg sqlcgen.ListFilteredViewsParams) ([]sqlcgen.ListFilteredViewsRow, error)
+	ListExportRows(ctx context.Context, arg sqlcgen.ListExportRowsParams) ([]sqlcgen.ListExportRowsRow, error)
 	SumByMonth(ctx context.Context, arg sqlcgen.SumByMonthParams) ([]sqlcgen.SumByMonthRow, error)
 	ListLargestExpenses(ctx context.Context, arg sqlcgen.ListLargestExpensesParams) ([]sqlcgen.ListLargestExpensesRow, error)
 }

@@ -12,6 +12,101 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const listExportRows = `-- name: ListExportRows :many
+SELECT
+    t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.source,
+    t.installment_n, t.installment_total,
+    EXISTS (SELECT 1 FROM attachments an
+            WHERE an.deleted_at IS NULL AND (an.transaction_id = t.id OR an.transaction_id IN
+                (SELECT g.id FROM transactions g WHERE g.installment_group_id = t.installment_group_id))) AS has_attachment,
+    a.name AS account_name,
+    ta.name AS transfer_account_name,
+    c.name AS category_name,
+    p.name AS parent_category_name
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
+  AND t.occurred_at >= $1 AND t.occurred_at < $2
+  AND ($3::TEXT IS NULL OR t.kind = $3::TEXT)
+  AND ($4::BIGINT IS NULL OR t.category_id = $4::BIGINT OR c.parent_id = $4::BIGINT)
+  AND ($5::BIGINT IS NULL OR t.account_id = $5::BIGINT OR t.transfer_account_id = $5::BIGINT)
+  AND ($6::TEXT IS NULL OR translate(lower(t.description), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn') LIKE '%' || $6::TEXT || '%' ESCAPE '\')
+ORDER BY t.occurred_at, t.id
+LIMIT $7
+`
+
+type ListExportRowsParams struct {
+	PeriodFrom time.Time
+	PeriodTo   time.Time
+	Kind       *string
+	CategoryID *int64
+	AccountID  *int64
+	Text       *string
+	Lim        int32
+}
+
+type ListExportRowsRow struct {
+	ID                  int64
+	Kind                string
+	AmountCents         int64
+	Description         string
+	OccurredAt          time.Time
+	Source              string
+	InstallmentN        *int16
+	InstallmentTotal    *int16
+	HasAttachment       bool
+	AccountName         string
+	TransferAccountName *string
+	CategoryName        *string
+	ParentCategoryName  *string
+}
+
+// Lançamentos do filtro para o /exportar, do mais antigo ao mais novo (com a origem).
+func (q *Queries) ListExportRows(ctx context.Context, arg ListExportRowsParams) ([]ListExportRowsRow, error) {
+	rows, err := q.db.Query(ctx, listExportRows,
+		arg.PeriodFrom,
+		arg.PeriodTo,
+		arg.Kind,
+		arg.CategoryID,
+		arg.AccountID,
+		arg.Text,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExportRowsRow{}
+	for rows.Next() {
+		var i ListExportRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.AmountCents,
+			&i.Description,
+			&i.OccurredAt,
+			&i.Source,
+			&i.InstallmentN,
+			&i.InstallmentTotal,
+			&i.HasAttachment,
+			&i.AccountName,
+			&i.TransferAccountName,
+			&i.CategoryName,
+			&i.ParentCategoryName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFilteredViews = `-- name: ListFilteredViews :many
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at,
