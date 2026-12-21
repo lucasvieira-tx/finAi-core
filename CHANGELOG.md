@@ -5,6 +5,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+### Adicionado
+- ADRs 0006 (Telegram por long polling) e 0007 (deploy via GHCR), propostas
+  ([0005](docs/changes/0005-fase-2-plano.md))
+- Plano detalhado da Fase 2 no roadmap
+
+### Alterado
+- WORKFLOW: tags criadas pelo dono; orientação sobre PRs empilhados
 
 ## [0.2.0] - 2026-12-21 — Fase 1: Fundação
 ### Adicionado

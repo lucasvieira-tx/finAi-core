@@ -28,6 +28,11 @@ Regras para qualquer pessoa ou IA que trabalhe neste repositório.
   O `fN` indica a fase. Em sessões do Claude Code na nuvem, o ambiente pode impor um nome
   `claude/...`. Nesse caso use o nome imposto e registre o escopo no arquivo de mudança.
 - Integração em `main` via **Pull Request**, revisado pelo dono.
+- **PRs empilhados** (um PR com base no branch de outro): o repositório deve ter
+  *Settings → General → "Automatically delete head branches"* ativado. Assim, ao mergear o PR de
+  baixo, o GitHub muda a base do próximo para `main` sozinho. Sem isso, os merges caem no branch
+  anterior e não chegam em `main` (aconteceu na Fase 1, corrigido no PR #5). Na dúvida, prefira
+  PRs independentes com base em `main`, mergeados em ordem.
 
 ## 3. Commits: Conventional Commits
 
@@ -46,7 +51,8 @@ Tipos: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `ci`, `build`
 - `MAJOR.MINOR.PATCH`, com a versão atual no arquivo `VERSION`.
 - Antes do 1.0: **cada fase concluída sobe o MINOR** (Fase 0 → 0.1.0, Fase 1 → 0.2.0…).
   Correções entre fases sobem o PATCH.
-- Ao mergear uma fase em `main`: tag anotada `vX.Y.Z`.
+- Ao mergear uma fase em `main`: tag anotada `vX.Y.Z`, **criada pelo dono** (as sessões do
+  Claude Code na nuvem não conseguem publicar tags). A IA informa o commit e o comando.
 - **1.0.0** = Fase 8 concluída, em produção na VPS.
 
 ## 5. Documentação obrigatória a cada mudança
