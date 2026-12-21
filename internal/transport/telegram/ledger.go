@@ -22,6 +22,9 @@ type Ledger interface {
 	Get(ctx context.Context, id int64) (app.TxView, error)
 	Delete(ctx context.Context, id int64) error
 	Categories(ctx context.Context, kind app.Kind) ([]app.CategoryInfo, error)
+	Confirm(ctx context.Context, id int64) (app.TxView, error)
+	Cancel(ctx context.Context, id int64) error
+	SetCategory(ctx context.Context, id, categoryID int64) (app.TxView, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.

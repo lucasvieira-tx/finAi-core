@@ -1,0 +1,189 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/ai"
+	"github.com/lucasvieira-tx/finAi-core/internal/domain/money"
+)
+
+// MaxFreeTextLen limita o texto livre enviado à IA (em caracteres), ADR 0008 §5.
+const MaxFreeTextLen = 500
+
+// MaxPastDays é o quanto no passado uma data extraída pode estar.
+const MaxPastDays = 60
+
+// Erros do texto livre. Os erros de ai (ErrDisabled, ErrBudgetExceeded…) também passam por aqui.
+var (
+	ErrTextTooLong     = fmt.Errorf("texto com mais de %d caracteres", MaxFreeTextLen)
+	ErrNotATransaction = errors.New("o texto não é um lançamento")
+	ErrMissingAmount   = errors.New("o texto não tem um valor válido")
+)
+
+// StructuredAI é a parte do cliente de IA usada aqui (implementada por *ai.Client).
+type StructuredAI interface {
+	Structured(ctx context.Context, req ai.Request, out any) error
+}
+
+// FreeText transforma texto livre em lançamento pendente, com a IA extraindo os campos e o
+// código validando cada um (ADR 0008 §1).
+type FreeText struct {
+	ledger *Ledger
+	ai     StructuredAI
+	loc    *time.Location
+	now    func() time.Time
+}
+
+// NewFreeText cria o FreeText. now pode ser nil (time.Now).
+func NewFreeText(l *Ledger, client StructuredAI, loc *time.Location, now func() time.Time) *FreeText {
+	if now == nil {
+		now = time.Now
+	}
+	return &FreeText{ledger: l, ai: client, loc: loc, now: now}
+}
+
+// extraction é a resposta da IA. Todos os campos são texto ou enum: nada de número em float.
+type extraction struct {
+	IsTransaction bool   `json:"is_transaction"`
+	Kind          string `json:"kind"`
+	Amount        string `json:"amount"`
+	Date          string `json:"date"`
+	Description   string `json:"description"`
+	CategoryTag   string `json:"category_tag"`
+}
+
+var extractionSchema = map[string]any{
+	"type":                 "object",
+	"additionalProperties": false,
+	"required":             []string{"is_transaction", "kind", "amount", "date", "description", "category_tag"},
+	"properties": map[string]any{
+		"is_transaction": map[string]any{"type": "boolean"},
+		"kind":           map[string]any{"type": "string", "enum": []string{"expense", "income"}},
+		"amount":         map[string]any{"type": "string", "description": "valor como escrito, ex.: 45,90; vazio se não houver"},
+		"date":           map[string]any{"type": "string", "description": "AAAA-MM-DD"},
+		"description":    map[string]any{"type": "string"},
+		"category_tag":   map[string]any{"type": "string"},
+	},
+}
+
+// Interpret extrai um lançamento do texto e o grava como pendente.
+func (f *FreeText) Interpret(ctx context.Context, text string) (TxView, error) {
+	text = strings.TrimSpace(text)
+	if len([]rune(text)) > MaxFreeTextLen {
+		return TxView{}, ErrTextTooLong
+	}
+
+	system, err := f.prompt(ctx)
+	if err != nil {
+		return TxView{}, err
+	}
+	var ex extraction
+	err = f.ai.Structured(ctx, ai.Request{
+		Purpose:         "extract_transaction",
+		System:          system,
+		User:            text,
+		SchemaName:      "lancamento",
+		Schema:          extractionSchema,
+		MaxOutputTokens: 300,
+	}, &ex)
+	if err != nil {
+		return TxView{}, err
+	}
+
+	in, err := f.validate(ex)
+	if err != nil {
+		return TxView{}, err
+	}
+	return f.ledger.Add(ctx, in)
+}
+
+// validate confere cada campo da IA e monta a entrada do lançamento.
+func (f *FreeText) validate(ex extraction) (AddInput, error) {
+	if !ex.IsTransaction {
+		return AddInput{}, ErrNotATransaction
+	}
+	kind := Kind(ex.Kind)
+	if kind != KindExpense && kind != KindIncome {
+		return AddInput{}, fmt.Errorf("%w: kind %q", ai.ErrInvalidOutput, ex.Kind)
+	}
+	if strings.TrimSpace(ex.Amount) == "" {
+		return AddInput{}, ErrMissingAmount
+	}
+	cents, err := money.Parse(ex.Amount)
+	if err != nil {
+		return AddInput{}, ErrMissingAmount
+	}
+
+	desc := []rune(strings.Join(strings.Fields(ex.Description), " "))
+	if len(desc) > MaxDescriptionLen {
+		desc = desc[:MaxDescriptionLen]
+	}
+
+	return AddInput{
+		Kind:         kind,
+		AmountCents:  cents,
+		Description:  string(desc),
+		SuggestedTag: strings.TrimPrefix(strings.TrimSpace(ex.CategoryTag), "#"),
+		Source:       SourceText,
+		OccurredAt:   f.occurredAt(ex.Date),
+		Pending:      true,
+	}, nil
+}
+
+// occurredAt: hoje → agora; outro dia válido → meio-dia daquele dia (longe da virada do dia);
+// data inválida, futura ou antes de hoje − MaxPastDays → agora (o cartão mostra a data).
+func (f *FreeText) occurredAt(date string) time.Time {
+	now := f.now().In(f.loc)
+	d, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(date), f.loc)
+	if err != nil {
+		return now
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, f.loc)
+	if d.After(today) || d.Before(today.AddDate(0, 0, -MaxPastDays)) || d.Equal(today) {
+		return now
+	}
+	return d.Add(12 * time.Hour)
+}
+
+var weekdaysPT = [...]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"}
+
+// prompt monta as instruções: data de hoje e a lista de categorias. Nada além disso sai do
+// sistema junto com o texto do usuário (ADR 0008 §4).
+func (f *FreeText) prompt(ctx context.Context) (string, error) {
+	now := f.now().In(f.loc)
+	var b strings.Builder
+	fmt.Fprintf(&b, `Você extrai lançamentos financeiros de mensagens em português do Brasil.
+Hoje é %s, %s.
+
+Campos:
+- is_transaction: true só se a mensagem conta um gasto/pagamento/compra (expense) ou um recebimento (income) de dinheiro. Perguntas, saudações e outros assuntos: false.
+- kind: "expense" para gasto, compra, pagamento; "income" para salário, recebimento, venda, reembolso recebido.
+- amount: o valor exatamente como escrito na mensagem (ex.: "45,90", "1.200", "35"). Não faça contas nem converta. Vazio se não houver valor.
+- date: AAAA-MM-DD. Resolva "hoje", "ontem", "anteontem", dias da semana (o mais recente no passado) e "dia 15" (no passado). Sem data na mensagem: hoje.
+- description: curta (até 60 caracteres): o estabelecimento ou o que foi comprado, sem valor e sem data. Ex.: "ifood", "uber", "mercado", "freela do site".
+- category_tag: a tag de uma categoria da lista do mesmo tipo (kind). Prefira a subcategoria mais específica. Se nenhuma servir: "outros".
+`, weekdaysPT[now.Weekday()], now.Format("2006-01-02"))
+
+	for _, sec := range []struct {
+		title string
+		kind  Kind
+	}{{"Categorias de despesa (expense)", KindExpense}, {"Categorias de receita (income)", KindIncome}} {
+		cats, err := f.ledger.Categories(ctx, sec.kind)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&b, "\n%s, no formato tag: nome:\n", sec.title)
+		for _, c := range cats {
+			name := c.Name
+			if c.Parent != "" {
+				name = c.Parent + " > " + c.Name
+			}
+			fmt.Fprintf(&b, "- %s: %s\n", c.Tag, name)
+		}
+	}
+	return b.String(), nil
+}

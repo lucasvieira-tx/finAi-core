@@ -62,12 +62,13 @@ docker login ghcr.io -u lucasvieira-tx   # cole o token como senha
 
 ```bash
 mkdir -p ~/finai && cd ~/finai
-V=v0.3.0   # a versão que você vai rodar
+V=v0.4.0   # a versão que você vai rodar
 curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/docker-compose.prod.yml
 curl -fsSL  https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/.env.example -o .env
 chmod 600 .env
 openssl rand -base64 32 | tr -d '/+=' | cut -c1-32   # use como POSTGRES_PASSWORD
 nano .env   # preencha TELEGRAM_BOT_TOKEN e POSTGRES_PASSWORD; confira FINAI_VERSION
+            # IA (opcional): OPENAI_API_KEY, OPENAI_MODEL e os dois preços (seção "IA" abaixo)
 ```
 
 **Descobrindo o seu `TELEGRAM_ALLOWED_USER_ID`:** coloque `1` por enquanto, suba o app, mande
@@ -98,16 +99,31 @@ No Telegram, mande `/start` e depois `/gasto 1 teste` e `/desfazer`.
 
 ```bash
 cd ~/finai
-sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.4.0/' .env
-curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.4.0/deploy/docker-compose.prod.yml
+sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.5.0/' .env
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.5.0/deploy/docker-compose.prod.yml
 docker compose pull app && docker compose up -d
 docker compose logs --tail 50 app   # as migrations novas rodam sozinhas na subida
 ```
+
+Ao atualizar, compare o seu `.env` com o `.env.example` da versão nova: variáveis novas
+aparecem lá (ex.: as da IA na 0.4.0).
 
 **Rollback:** volte o `FINAI_VERSION` anterior e rode `docker compose up -d`.
 ⚠️ Se a versão nova tinha migrations, a versão antiga pode não entender o schema novo. Veja o
 `CHANGELOG.md`: as versões que trazem migration avisam isso. Na dúvida, faça backup antes de
 atualizar (abaixo).
+
+### IA (a partir da 0.4.0)
+1. Em platform.openai.com crie um **projeto** só para o finAi, defina um **limite de gasto** nele
+   e gere uma API key.
+2. Escolha um modelo pequeno e barato com suporte a *structured outputs* e copie os preços dele
+   (US$ por 1M tokens de entrada e de saída) da página de preços.
+3. No `.env`: `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_PRICE_INPUT_PER_1M`,
+   `OPENAI_PRICE_OUTPUT_PER_1M` e, se quiser, `AI_MONTHLY_BUDGET_USD` (padrão 5). Depois
+   `docker compose up -d`.
+4. No log da subida aparece `IA ligada`. No Telegram, mande "gastei 10 no café" e depois `/uso`.
+
+Sem a chave o bot funciona normalmente com os comandos e avisa que a IA está desligada.
 
 ## 7. Backup manual (até a Fase 8 automatizar)
 
@@ -148,6 +164,8 @@ Guarde uma cópia **fora** da VPS (ex.: `scp` para o seu computador).
 | `pull access denied` / `denied` no `docker compose pull` | Pacote ainda privado: deixe público (passo 4) ou faça `docker login ghcr.io` |
 | `/healthz` com `"database":"fail"` | Banco fora do ar: `docker compose logs db` |
 | `required variable ... is missing a value` | Faltou uma variável no `.env` |
+| Log: `OPENAI_MODEL é obrigatório…` / `OPENAI_PRICE_…` | Com `OPENAI_API_KEY` preenchida, modelo e preços são obrigatórios (seção IA) |
+| Bot: "Não consegui falar com a IA agora" sempre | Chave inválida, modelo inexistente ou VPS sem acesso a `api.openai.com`. Veja `docker compose logs app` (o log mostra o tipo de erro, ex. `http_401`) |
 
 ## Plano B: compilar na própria VPS
 

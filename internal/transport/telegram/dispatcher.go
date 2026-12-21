@@ -57,6 +57,7 @@ type Dispatcher struct {
 	commands  map[string]Command
 	callbacks map[string]HandlerFunc // por prefixo de CallbackData ("extrato" em "extrato:2")
 	text      HandlerFunc            // texto que não é comando
+	textHint  string                 // dica do texto livre no /start e /ajuda (HTML)
 }
 
 // NewDispatcher cria um Dispatcher. client pode ser definido depois com SetClient

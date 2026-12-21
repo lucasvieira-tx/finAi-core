@@ -17,3 +17,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0008 | [Deploy na VPS: GHCR, compose de produção e guia](0008-fase-2-deploy-vps.md) | 2 | 0.3.0 | `chore/f2-deploy-vps` |
 | 0009 | [Plano da Fase 3 (IA no texto)](0009-fase-3-plano.md) | 3 | 0.4.0 | `docs/f3-plano` |
 | 0010 | [Cliente da OpenAI, custo, teto mensal e /uso](0010-fase-3-cliente-ia.md) | 3 | 0.4.0 | `feat/f3-cliente-ia` |
+| 0011 | [Texto livre com IA, confirmação e categorias aprendidas](0011-fase-3-texto-livre.md) | 3 | 0.4.0 | `feat/f3-texto-livre` |

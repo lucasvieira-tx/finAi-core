@@ -10,6 +10,32 @@ import (
 	"time"
 )
 
+const cancelPendingTransaction = `-- name: CancelPendingTransaction :execrows
+UPDATE transactions SET deleted_at = now(), updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
+`
+
+func (q *Queries) CancelPendingTransaction(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelPendingTransaction, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const confirmTransaction = `-- name: ConfirmTransaction :execrows
+UPDATE transactions SET status = 'confirmed', updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
+`
+
+func (q *Queries) ConfirmTransaction(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, confirmTransaction, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createTransaction = `-- name: CreateTransaction :one
 INSERT INTO transactions (
     kind, amount_cents, description, occurred_at, account_id, category_id,
@@ -68,12 +94,13 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 
 const getLastCreatedTransactionID = `-- name: GetLastCreatedTransactionID :one
 SELECT id FROM transactions
-WHERE deleted_at IS NULL
+WHERE deleted_at IS NULL AND status = 'confirmed'
 ORDER BY created_at DESC, id DESC
 LIMIT 1
 `
 
-// O lançamento registrado por último (o alvo do /desfazer), independente da data em que ocorreu.
+// O lançamento confirmado registrado por último (o alvo do /desfazer), independente da data
+// em que ocorreu. Pendentes ficam de fora: eles têm o próprio botão de cancelar.
 func (q *Queries) GetLastCreatedTransactionID(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, getLastCreatedTransactionID)
 	var id int64
@@ -112,6 +139,7 @@ func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, er
 const getTransactionView = `-- name: GetTransactionView :one
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
+    t.category_id,
     a.name AS account_name,
     c.name AS category_name,
     p.name AS parent_category_name
@@ -130,6 +158,7 @@ type GetTransactionViewRow struct {
 	OccurredAt         time.Time
 	Status             string
 	CreatedAt          time.Time
+	CategoryID         *int64
 	AccountName        string
 	CategoryName       *string
 	ParentCategoryName *string
@@ -146,6 +175,7 @@ func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransact
 		&i.OccurredAt,
 		&i.Status,
 		&i.CreatedAt,
+		&i.CategoryID,
 		&i.AccountName,
 		&i.CategoryName,
 		&i.ParentCategoryName,
@@ -216,6 +246,24 @@ func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionV
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPendingTransactionCategory = `-- name: SetPendingTransactionCategory :execrows
+UPDATE transactions SET category_id = $2, updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
+`
+
+type SetPendingTransactionCategoryParams struct {
+	ID         int64
+	CategoryID *int64
+}
+
+func (q *Queries) SetPendingTransactionCategory(ctx context.Context, arg SetPendingTransactionCategoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPendingTransactionCategory, arg.ID, arg.CategoryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const softDeleteTransaction = `-- name: SoftDeleteTransaction :execrows

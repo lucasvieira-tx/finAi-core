@@ -28,6 +28,7 @@ LIMIT $1 OFFSET $2;
 -- name: GetTransactionView :one
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
+    t.category_id,
     a.name AS account_name,
     c.name AS category_name,
     p.name AS parent_category_name
@@ -38,12 +39,25 @@ LEFT JOIN categories p ON p.id = c.parent_id
 WHERE t.id = $1 AND t.deleted_at IS NULL;
 
 -- name: GetLastCreatedTransactionID :one
--- O lançamento registrado por último (o alvo do /desfazer), independente da data em que ocorreu.
+-- O lançamento confirmado registrado por último (o alvo do /desfazer), independente da data
+-- em que ocorreu. Pendentes ficam de fora: eles têm o próprio botão de cancelar.
 SELECT id FROM transactions
-WHERE deleted_at IS NULL
+WHERE deleted_at IS NULL AND status = 'confirmed'
 ORDER BY created_at DESC, id DESC
 LIMIT 1;
 
 -- name: SoftDeleteTransaction :execrows
 UPDATE transactions SET deleted_at = now(), updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: ConfirmTransaction :execrows
+UPDATE transactions SET status = 'confirmed', updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;
+
+-- name: CancelPendingTransaction :execrows
+UPDATE transactions SET deleted_at = now(), updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;
+
+-- name: SetPendingTransactionCategory :execrows
+UPDATE transactions SET category_id = $2, updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;

@@ -4,8 +4,9 @@ Assistente financeiro pessoal no **Telegram**. Mande "gastei 45 no ifood", um á
 comprovante: a IA entende, sugere a categoria e você confirma com um toque. Saldo, orçamentos,
 recorrências e relatórios (gráficos, CSV, PDF), tudo pelo chat.
 
-> 🚧 **Status:** v0.3.0. O bot registra e consulta lançamentos por comando (`/gasto`,
-> `/receita`, `/saldo`, `/extrato`, `/desfazer`, `/categorias`). A IA chega na Fase 3.
+> 🚧 **Status:** v0.4.0. O bot entende texto livre com IA ("gastei 45,90 no ifood ontem") e
+> pede confirmação, aprende as categorias que você corrige e registra/consulta por comando
+> (`/gasto`, `/receita`, `/saldo`, `/extrato`, `/desfazer`, `/categorias`, `/uso`).
 > Veja o [roadmap](docs/ROADMAP.md).
 
 ## Como vai funcionar

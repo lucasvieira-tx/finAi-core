@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [0.4.0] - 2026-12-21 — Fase 3: IA no texto
+Migrations novas `00003` (`ai_calls`) e `00004` (`category_rules`). Rollback para 0.3.0 é seguro:
+as tabelas novas ficam sem uso.
+
 ### Adicionado
 - ADR 0008 (uso da OpenAI) e plano da Fase 3 ([0009](docs/changes/0009-fase-3-plano.md))
 - `internal/ai`: cliente da OpenAI com saída em JSON Schema estrito, timeout, registro de cada
@@ -12,6 +17,15 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   ([0010](docs/changes/0010-fase-3-cliente-ia.md))
 - Variáveis `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_PRICE_INPUT_PER_1M`,
   `OPENAI_PRICE_OUTPUT_PER_1M`, `OPENAI_BASE_URL`, `AI_MONTHLY_BUDGET_USD`, `AI_TIMEOUT`, `AI_ENABLED`
+- Texto livre: "gastei 45,90 no ifood ontem" vira um lançamento pendente com cartão
+  [✅ Confirmar] [🏷️ Categoria] [❌ Cancelar] e seletor de categoria por botões
+  ([0011](docs/changes/0011-fase-3-texto-livre.md))
+- Regras de categoria aprendidas com as correções (`category_rules`), aplicadas antes da IA e
+  também no `/gasto` sem `#tag`
+
+### Alterado
+- `/desfazer` considera só lançamentos confirmados (pendentes têm o próprio ❌)
+- `/start` e `/ajuda` explicam o texto livre
 
 ## [0.3.0] - 2026-12-21 — Fase 2: Bot Telegram + deploy
 Sem migrations novas (rollback para 0.2.0 é seguro).

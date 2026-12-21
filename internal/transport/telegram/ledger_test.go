@@ -73,6 +73,7 @@ func TestWhenAndShortDate(t *testing.T) {
 type ledgerBot struct {
 	d      *Dispatcher
 	client *fakeClient
+	ai     *fakeAI
 	nextID int64
 }
 
@@ -102,9 +103,12 @@ func newLedgerBot(t *testing.T) *ledgerBot {
 	c := &fakeClient{}
 	d := NewDispatcher(owner, s.Queries, quiet)
 	d.SetClient(c)
-	RegisterLedger(d, app.NewLedger(s, clock), loc, nil)
+	l := app.NewLedger(s, clock)
+	f := &fakeAI{}
+	RegisterLedger(d, l, loc, nil)
+	RegisterFreeText(d, l, app.NewFreeText(l, f, loc, nil), loc, nil)
 	RegisterBasic(d, "test")
-	return &ledgerBot{d: d, client: c}
+	return &ledgerBot{d: d, client: c, ai: f}
 }
 
 // send manda uma mensagem e devolve o que o bot respondeu.
