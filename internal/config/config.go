@@ -67,6 +67,9 @@ type Config struct {
 	AIVisionInputMicro  int64 `env:"-"`
 	AIVisionOutputMicro int64 `env:"-"`
 
+	// SchedulerEnabled liga o agendador (ADR 0015): recorrências, resumos e limpezas.
+	SchedulerEnabled bool `env:"SCHEDULER_ENABLED" envDefault:"true"`
+
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
 

@@ -8,6 +8,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 ### Adicionado
 - ADR 0015 (orçamentos, recorrências e agendador próprio), aceita, e plano da Fase 7
   ([0027](docs/changes/0027-fase-7-plano.md))
+- Agendador próprio (`internal/scheduler`) com a tabela `job_runs` (migration `00007`): roda cada
+  job uma vez por período e recupera o que ficou para trás; `SCHEDULER_ENABLED`. A limpeza diária
+  dos comprovantes excluídos virou um job ([0028](docs/changes/0028-fase-7-agendador.md))
 
 ## [0.7.0] - 2026-12-21 — Fase 6: consultas e relatórios
 Sem migration nova. Rollback para 0.6.0 é seguro.

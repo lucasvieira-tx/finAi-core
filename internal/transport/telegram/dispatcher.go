@@ -368,3 +368,16 @@ func (d *Dispatcher) replyRoute(ctx context.Context, req *Request) (string, Hand
 		return del(ctx)
 	}, nil
 }
+
+// Notify envia uma mensagem ao dono sem que ele tenha pedido (agendador, ADR 0015). Num chat
+// privado, o id do chat é o id do usuário; nada vai para outro chat.
+func (d *Dispatcher) Notify(ctx context.Context, r Reply) error {
+	_, err := d.client.Send(ctx, d.allowedUserID, r)
+	return err
+}
+
+// NotifyPhoto envia uma imagem ao dono (gráficos dos resumos).
+func (d *Dispatcher) NotifyPhoto(ctx context.Context, p Photo) error {
+	_, err := d.client.SendPhoto(ctx, d.allowedUserID, p)
+	return err
+}

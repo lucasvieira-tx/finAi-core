@@ -242,6 +242,7 @@ Bot:  (documento finai-2026.pdf)
 **Objetivo:** o bot passa a falar sozinho na hora certa: avisa quando um orçamento aperta,
 lembra das contas fixas no dia e manda o resumo da semana e do mês.
 - ✅ Plano e ADR 0015 (orçamentos, recorrências e agendador) aprovados em 2026-12-21
+- ✅ `feat/f7-agendador` ([0028](changes/0028-fase-7-agendador.md))
 
 | Branch | Entrega |
 |---|---|

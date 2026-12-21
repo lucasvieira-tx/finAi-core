@@ -163,6 +163,11 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   Filtro em botão: `d.encodeFilter(f)` (`k~aammdd~aammdd~cat~conta~texto`, ou `@n` em memória
   se não couber) e `decodeFilter`; o extrato filtrado usa `extrato:<pág>:<filtro>`.
   O 📎 é `anx:<id>` (`attachment.go`): reenvia pelo file_id e, se falhar, pelos bytes
+- `internal/scheduler` (ADR 0015) — `Scheduler.Add(scheduler.Job{Name, Due, Run})`; `Due(now)`
+  devolve a chave do período (`Daily`/`Weekly`/`Monthly` no fuso) e o agendador grava em
+  `job_runs` antes de rodar (uma vez por período, sobrevive a reinício). `Unclaimed` para jobs que
+  guardam o próprio estado. Mensagem sem pergunta: `d.Notify(ctx, Reply)` / `d.NotifyPhoto`
+  (sempre para o dono). Montado no `main.go`; `SCHEDULER_ENABLED=false` não registra jobs
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco
