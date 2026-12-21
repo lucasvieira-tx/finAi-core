@@ -39,3 +39,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0030 | [Recorrências: contas fixas para confirmar no dia](0030-fase-7-recorrencias.md) | 7 | 0.8.0 | `feat/f7-recorrencias` |
 | 0031 | [Resumos da semana e do mês, versão 0.8.0](0031-fase-7-resumos.md) | 7 | 0.8.0 | `feat/f7-resumos` |
 | 0032 | [Plano da Fase 8 (robustez e v1.0.0)](0032-fase-8-plano.md) | 8 | 1.0.0 | `docs/f8-plano` |
+| 0033 | [Backup automático com cópia externa e ensaio](0033-fase-8-backup.md) | 8 | 1.0.0 | `feat/f8-backup` |

@@ -159,6 +159,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 			Name: "recurrences", Unclaimed: true, Due: scheduler.Daily(cfg.RecurringAt, cfg.Location),
 			Run: telegram.RecurringJob(dispatcher, ledger, cfg.Location, nil),
 		})
+		sched.Add(scheduler.Job{
+			Name: "backup_check", Due: scheduler.Daily(scheduler.Clock{Hour: 7}, cfg.Location),
+			Run: telegram.BackupCheckJob(dispatcher, cfg.BackupStatusFile, cfg.BackupMaxAge, cfg.Location, log),
+		})
 		if cfg.WeeklySummaryEnabled {
 			// domingo no horário, até segunda às 12h
 			sched.Add(scheduler.Job{
