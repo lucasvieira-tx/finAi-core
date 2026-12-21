@@ -20,8 +20,9 @@ type Kind string
 
 // Tipos de lançamento registráveis por comando.
 const (
-	KindIncome  Kind = "income"
-	KindExpense Kind = "expense"
+	KindIncome   Kind = "income"
+	KindExpense  Kind = "expense"
+	KindTransfer Kind = "transfer"
 )
 
 // Source é a origem de um lançamento.
@@ -87,6 +88,7 @@ type LedgerStore interface {
 	UpsertCategoryRule(ctx context.Context, arg sqlcgen.UpsertCategoryRuleParams) error
 	TouchCategoryRule(ctx context.Context, id int64) error
 	CategoryStore
+	AccountStore
 }
 
 // Ledger registra e consulta lançamentos.
@@ -115,6 +117,8 @@ type TxView struct {
 	ParentCategory string // "" se a categoria é raiz
 	CategoryID     int64  // 0 se sem categoria
 	Status         string // StatusPending ou StatusConfirmed (vazio nas listas do extrato)
+	AccountID      int64  // só no Get
+	ToAccount      string // destino, nas transferências
 }
 
 // Pending indica se o lançamento aguarda confirmação.
@@ -123,6 +127,8 @@ func (t TxView) Pending() bool { return t.Status == StatusPending }
 // CategoryLabel devolve "Delivery (Alimentação)", "Lazer" ou "Sem categoria".
 func (t TxView) CategoryLabel() string {
 	switch {
+	case t.Kind == KindTransfer:
+		return "Transferência"
 	case t.Category == "":
 		return "Sem categoria"
 	case t.ParentCategory != "":
@@ -138,12 +144,14 @@ type AddInput struct {
 	AmountCents int64
 	Description string
 	CategoryTag string // sem "#", digitada pelo usuário; inexistente = erro
+	AccountRef  string // sem "@", digitada pelo usuário; vazio = conta padrão; inexistente = erro
 	Source      Source
 
 	// Usados no texto livre:
-	SuggestedTag string    // sugestão da IA; inexistente = ignorada
-	OccurredAt   time.Time // zero = agora
-	Pending      bool      // grava como pendente (aguarda ✅)
+	SuggestedTag     string    // sugestão da IA; inexistente = ignorada
+	SuggestedAccount string    // conta citada no texto livre; não reconhecida = conta padrão
+	OccurredAt       time.Time // zero = agora
+	Pending          bool      // grava como pendente (aguarda ✅)
 }
 
 // Add registra um lançamento na conta padrão. Categoria, nesta ordem: #tag digitada → regra
@@ -157,9 +165,9 @@ func (l *Ledger) Add(ctx context.Context, in AddInput) (TxView, error) {
 		return TxView{}, errors.New("app: valor deve ser positivo")
 	}
 
-	acc, err := l.store.GetDefaultAccount(ctx)
+	acc, err := l.accountFor(ctx, in.AccountRef, in.SuggestedAccount)
 	if err != nil {
-		return TxView{}, fmt.Errorf("app: conta padrão: %w", err)
+		return TxView{}, err
 	}
 	catID, err := l.categoryFor(ctx, in.Kind, desc, in.CategoryTag, in.SuggestedTag)
 	if err != nil {
@@ -199,8 +207,8 @@ func (l *Ledger) Get(ctx context.Context, id int64) (TxView, error) {
 	if err != nil {
 		return TxView{}, fmt.Errorf("app: lendo lançamento: %w", err)
 	}
-	v := view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.CategoryName, r.ParentCategoryName)
-	v.Status = r.Status
+	v := view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.TransferAccountName, r.CategoryName, r.ParentCategoryName)
+	v.Status, v.AccountID = r.Status, r.AccountID
 	if r.CategoryID != nil {
 		v.CategoryID = *r.CategoryID
 	}
@@ -297,7 +305,7 @@ func (l *Ledger) Statement(ctx context.Context, page, size int) ([]TxView, bool,
 	}
 	out := make([]TxView, len(rows))
 	for i, r := range rows {
-		out[i] = view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.CategoryName, r.ParentCategoryName)
+		out[i] = view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.TransferAccountName, r.CategoryName, r.ParentCategoryName)
 	}
 	return out, more, nil
 }
@@ -306,6 +314,7 @@ func (l *Ledger) Statement(ctx context.Context, page, size int) ([]TxView, bool,
 type Balance struct {
 	Account string
 	Cents   int64
+	Card    bool // cartão de crédito: saldo negativo = valor a pagar
 }
 
 // Balances devolve o saldo de cada conta ativa.
@@ -316,7 +325,7 @@ func (l *Ledger) Balances(ctx context.Context) ([]Balance, error) {
 	}
 	out := make([]Balance, len(rows))
 	for i, r := range rows {
-		out[i] = Balance{Account: r.Name, Cents: r.BalanceCents}
+		out[i] = Balance{Account: r.Name, Cents: r.BalanceCents, Card: r.Type == string(AccountCard)}
 	}
 	return out, nil
 }
@@ -502,8 +511,11 @@ func unaccent(r rune) rune {
 	return r
 }
 
-func view(id int64, kind string, amount int64, desc string, at time.Time, account string, cat, parent *string) TxView {
+func view(id int64, kind string, amount int64, desc string, at time.Time, account string, to, cat, parent *string) TxView {
 	v := TxView{ID: id, Kind: Kind(kind), AmountCents: amount, Description: desc, OccurredAt: at, Account: account}
+	if to != nil {
+		v.ToAccount = *to
+	}
 	if cat != nil {
 		v.Category = *cat
 	}

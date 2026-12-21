@@ -54,12 +54,13 @@ type extraction struct {
 	Date          string `json:"date"`
 	Description   string `json:"description"`
 	CategoryTag   string `json:"category_tag"`
+	Account       string `json:"account"`
 }
 
 var extractionSchema = map[string]any{
 	"type":                 "object",
 	"additionalProperties": false,
-	"required":             []string{"is_transaction", "kind", "amount", "date", "description", "category_tag"},
+	"required":             []string{"is_transaction", "kind", "amount", "date", "description", "category_tag", "account"},
 	"properties": map[string]any{
 		"is_transaction": map[string]any{"type": "boolean"},
 		"kind":           map[string]any{"type": "string", "enum": []string{"expense", "income"}},
@@ -67,6 +68,7 @@ var extractionSchema = map[string]any{
 		"date":           map[string]any{"type": "string", "description": "AAAA-MM-DD"},
 		"description":    map[string]any{"type": "string"},
 		"category_tag":   map[string]any{"type": "string"},
+		"account":        map[string]any{"type": "string"},
 	},
 }
 
@@ -124,13 +126,14 @@ func (f *FreeText) validate(ex extraction) (AddInput, error) {
 	}
 
 	return AddInput{
-		Kind:         kind,
-		AmountCents:  cents,
-		Description:  string(desc),
-		SuggestedTag: strings.TrimPrefix(strings.TrimSpace(ex.CategoryTag), "#"),
-		Source:       SourceText,
-		OccurredAt:   f.occurredAt(ex.Date),
-		Pending:      true,
+		Kind:             kind,
+		AmountCents:      cents,
+		Description:      string(desc),
+		SuggestedTag:     strings.TrimPrefix(strings.TrimSpace(ex.CategoryTag), "#"),
+		SuggestedAccount: strings.TrimPrefix(strings.TrimSpace(ex.Account), "@"),
+		Source:           SourceText,
+		OccurredAt:       f.occurredAt(ex.Date),
+		Pending:          true,
 	}, nil
 }
 
@@ -151,8 +154,8 @@ func (f *FreeText) occurredAt(date string) time.Time {
 
 var weekdaysPT = [...]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"}
 
-// prompt monta as instruções: data de hoje e a lista de categorias. Nada além disso sai do
-// sistema junto com o texto do usuário (ADR 0008 §4).
+// prompt monta as instruções: data de hoje, as categorias e os nomes das contas. Nada além
+// disso sai do sistema junto com o texto do usuário (ADR 0008 §4, ampliada pela ADR 0010 §6).
 func (f *FreeText) prompt(ctx context.Context) (string, error) {
 	now := f.now().In(f.loc)
 	var b strings.Builder
@@ -166,6 +169,7 @@ Campos:
 - date: AAAA-MM-DD. Resolva "hoje", "ontem", "anteontem", dias da semana (o mais recente no passado) e "dia 15" (no passado). Sem data na mensagem: hoje.
 - description: curta (até 60 caracteres): o estabelecimento ou o que foi comprado, sem valor e sem data. Ex.: "ifood", "uber", "mercado", "freela do site".
 - category_tag: a tag de uma categoria da lista do mesmo tipo (kind). Prefira a subcategoria mais específica. Se nenhuma servir: "outros".
+- account: a tag da conta da lista de contas, só se a mensagem citar a conta ou o cartão ("no nubank", "no crédito do inter"). Se não citar: vazio.
 `, weekdaysPT[now.Weekday()], now.Format("2006-01-02"))
 
 	for _, sec := range []struct {
@@ -185,5 +189,17 @@ Campos:
 			fmt.Fprintf(&b, "- %s: %s\n", c.Tag, name)
 		}
 	}
+	accs, err := f.ledger.Accounts(ctx)
+	if err != nil {
+		return "", err
+	}
+	b.WriteString("\nContas, no formato tag: nome (tipo):\n")
+	for _, a := range accs {
+		fmt.Fprintf(&b, "- %s: %s (%s)\n", a.Tag, a.Name, accountKindPT[a.Type])
+	}
 	return b.String(), nil
+}
+
+var accountKindPT = map[AccountType]string{
+	AccountChecking: "conta corrente", AccountWallet: "carteira", AccountSavings: "poupança", AccountCard: "cartão de crédito",
 }

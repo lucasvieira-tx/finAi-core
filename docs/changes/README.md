@@ -21,3 +21,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0012 | [Plano da Fase 4 (categorias, contas e edição)](0012-fase-4-plano.md) | 4 | 0.5.0 | `docs/f4-plano` |
 | 0013 | [Perguntas do bot respondidas por mensagem](0013-fase-4-respostas.md) | 4 | 0.5.0 | `feat/f4-respostas` |
 | 0014 | [Categorias pelo bot](0014-fase-4-categorias.md) | 4 | 0.5.0 | `feat/f4-categorias` |
+| 0015 | [Contas, cartões, @conta e transferências](0015-fase-4-contas.md) | 4 | 0.5.0 | `feat/f4-contas` |

@@ -67,6 +67,67 @@ func (q *Queries) AccountBalances(ctx context.Context) ([]AccountBalancesRow, er
 	return items, nil
 }
 
+const archiveAccount = `-- name: ArchiveAccount :execrows
+UPDATE accounts SET archived_at = now(), updated_at = now()
+WHERE id = $1 AND NOT is_default AND archived_at IS NULL
+`
+
+// A conta padrão não pode ser arquivada (troque a padrão antes).
+func (q *Queries) ArchiveAccount(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveAccount, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearDefaultAccount = `-- name: ClearDefaultAccount :exec
+UPDATE accounts SET is_default = FALSE, updated_at = now() WHERE is_default
+`
+
+func (q *Queries) ClearDefaultAccount(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearDefaultAccount)
+	return err
+}
+
+const createAccount = `-- name: CreateAccount :one
+INSERT INTO accounts (name, type, initial_balance_cents, closing_day, due_day)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, name, type, initial_balance_cents, closing_day, due_day, is_default, archived_at, created_at, updated_at
+`
+
+type CreateAccountParams struct {
+	Name                string
+	Type                string
+	InitialBalanceCents int64
+	ClosingDay          *int16
+	DueDay              *int16
+}
+
+func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (Account, error) {
+	row := q.db.QueryRow(ctx, createAccount,
+		arg.Name,
+		arg.Type,
+		arg.InitialBalanceCents,
+		arg.ClosingDay,
+		arg.DueDay,
+	)
+	var i Account
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Type,
+		&i.InitialBalanceCents,
+		&i.ClosingDay,
+		&i.DueDay,
+		&i.IsDefault,
+		&i.ArchivedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getAccount = `-- name: GetAccount :one
 SELECT id, name, type, initial_balance_cents, closing_day, due_day, is_default, archived_at, created_at, updated_at FROM accounts WHERE id = $1
 `
@@ -144,4 +205,69 @@ func (q *Queries) ListActiveAccounts(ctx context.Context) ([]Account, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const makeDefaultAccount = `-- name: MakeDefaultAccount :execrows
+UPDATE accounts SET is_default = TRUE, updated_at = now() WHERE id = $1 AND archived_at IS NULL
+`
+
+func (q *Queries) MakeDefaultAccount(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, makeDefaultAccount, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const renameAccount = `-- name: RenameAccount :execrows
+UPDATE accounts SET name = $2, updated_at = now() WHERE id = $1 AND archived_at IS NULL
+`
+
+type RenameAccountParams struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) RenameAccount(ctx context.Context, arg RenameAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameAccount, arg.ID, arg.Name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setAccountInitialBalance = `-- name: SetAccountInitialBalance :execrows
+UPDATE accounts SET initial_balance_cents = $2, updated_at = now() WHERE id = $1 AND archived_at IS NULL
+`
+
+type SetAccountInitialBalanceParams struct {
+	ID                  int64
+	InitialBalanceCents int64
+}
+
+func (q *Queries) SetAccountInitialBalance(ctx context.Context, arg SetAccountInitialBalanceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setAccountInitialBalance, arg.ID, arg.InitialBalanceCents)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setCardDays = `-- name: SetCardDays :execrows
+UPDATE accounts SET closing_day = $2, due_day = $3, updated_at = now()
+WHERE id = $1 AND type = 'credit_card' AND archived_at IS NULL
+`
+
+type SetCardDaysParams struct {
+	ID         int64
+	ClosingDay *int16
+	DueDay     *int16
+}
+
+func (q *Queries) SetCardDays(ctx context.Context, arg SetCardDaysParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCardDays, arg.ID, arg.ClosingDay, arg.DueDay)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

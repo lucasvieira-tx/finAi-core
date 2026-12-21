@@ -139,29 +139,33 @@ func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, er
 const getTransactionView = `-- name: GetTransactionView :one
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
-    t.category_id,
+    t.category_id, t.account_id,
     a.name AS account_name,
+    ta.name AS transfer_account_name,
     c.name AS category_name,
     p.name AS parent_category_name
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
+LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN categories p ON p.id = c.parent_id
 WHERE t.id = $1 AND t.deleted_at IS NULL
 `
 
 type GetTransactionViewRow struct {
-	ID                 int64
-	Kind               string
-	AmountCents        int64
-	Description        string
-	OccurredAt         time.Time
-	Status             string
-	CreatedAt          time.Time
-	CategoryID         *int64
-	AccountName        string
-	CategoryName       *string
-	ParentCategoryName *string
+	ID                  int64
+	Kind                string
+	AmountCents         int64
+	Description         string
+	OccurredAt          time.Time
+	Status              string
+	CreatedAt           time.Time
+	CategoryID          *int64
+	AccountID           int64
+	AccountName         string
+	TransferAccountName *string
+	CategoryName        *string
+	ParentCategoryName  *string
 }
 
 func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransactionViewRow, error) {
@@ -176,7 +180,9 @@ func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransact
 		&i.Status,
 		&i.CreatedAt,
 		&i.CategoryID,
+		&i.AccountID,
 		&i.AccountName,
+		&i.TransferAccountName,
 		&i.CategoryName,
 		&i.ParentCategoryName,
 	)
@@ -187,10 +193,12 @@ const listTransactionViews = `-- name: ListTransactionViews :many
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
     a.name AS account_name,
+    ta.name AS transfer_account_name,
     c.name AS category_name,
     p.name AS parent_category_name
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
+LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN categories p ON p.id = c.parent_id
 WHERE t.deleted_at IS NULL AND t.status = 'confirmed'
@@ -204,16 +212,17 @@ type ListTransactionViewsParams struct {
 }
 
 type ListTransactionViewsRow struct {
-	ID                 int64
-	Kind               string
-	AmountCents        int64
-	Description        string
-	OccurredAt         time.Time
-	Status             string
-	CreatedAt          time.Time
-	AccountName        string
-	CategoryName       *string
-	ParentCategoryName *string
+	ID                  int64
+	Kind                string
+	AmountCents         int64
+	Description         string
+	OccurredAt          time.Time
+	Status              string
+	CreatedAt           time.Time
+	AccountName         string
+	TransferAccountName *string
+	CategoryName        *string
+	ParentCategoryName  *string
 }
 
 // Extrato: lançamentos confirmados mais recentes primeiro, com nomes de conta e categoria.
@@ -235,6 +244,7 @@ func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionV
 			&i.Status,
 			&i.CreatedAt,
 			&i.AccountName,
+			&i.TransferAccountName,
 			&i.CategoryName,
 			&i.ParentCategoryName,
 		); err != nil {
@@ -246,6 +256,24 @@ func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionV
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPendingTransactionAccount = `-- name: SetPendingTransactionAccount :execrows
+UPDATE transactions SET account_id = $2, updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL AND kind <> 'transfer'
+`
+
+type SetPendingTransactionAccountParams struct {
+	ID        int64
+	AccountID int64
+}
+
+func (q *Queries) SetPendingTransactionAccount(ctx context.Context, arg SetPendingTransactionAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPendingTransactionAccount, arg.ID, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setPendingTransactionCategory = `-- name: SetPendingTransactionCategory :execrows

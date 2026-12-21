@@ -15,10 +15,12 @@ SELECT * FROM transactions WHERE id = $1 AND deleted_at IS NULL;
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
     a.name AS account_name,
+    ta.name AS transfer_account_name,
     c.name AS category_name,
     p.name AS parent_category_name
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
+LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN categories p ON p.id = c.parent_id
 WHERE t.deleted_at IS NULL AND t.status = 'confirmed'
@@ -28,12 +30,14 @@ LIMIT $1 OFFSET $2;
 -- name: GetTransactionView :one
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
-    t.category_id,
+    t.category_id, t.account_id,
     a.name AS account_name,
+    ta.name AS transfer_account_name,
     c.name AS category_name,
     p.name AS parent_category_name
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
+LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN categories p ON p.id = c.parent_id
 WHERE t.id = $1 AND t.deleted_at IS NULL;
@@ -61,3 +65,7 @@ WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;
 -- name: SetPendingTransactionCategory :execrows
 UPDATE transactions SET category_id = $2, updated_at = now()
 WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL;
+
+-- name: SetPendingTransactionAccount :execrows
+UPDATE transactions SET account_id = $2, updated_at = now()
+WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL AND kind <> 'transfer';

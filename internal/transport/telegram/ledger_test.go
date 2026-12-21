@@ -14,11 +14,13 @@ import (
 
 func TestParseAddArgs(t *testing.T) {
 	ok := map[string]addArgs{
-		"45,90 ifood #delivery":         {4590, "ifood", "delivery"},
-		"R$ 45,90 ifood jantar":         {4590, "ifood jantar", ""},
-		"1.234,56":                      {123456, "", ""},
-		"30 #appdetransporte uber casa": {3000, "uber casa", "appdetransporte"},
-		"10 pão # leite":                {1000, "pão leite", ""},
+		"45,90 ifood #delivery":         {4590, "ifood", "delivery", ""},
+		"R$ 45,90 ifood jantar":         {4590, "ifood jantar", "", ""},
+		"1.234,56":                      {123456, "", "", ""},
+		"30 #appdetransporte uber casa": {3000, "uber casa", "appdetransporte", ""},
+		"10 pão # leite":                {1000, "pão leite", "", ""},
+		"10 pão @nubank #padaria":       {1000, "pão", "padaria", "nubank"},
+		"10 @ x":                        {1000, "@ x", "", ""},
 	}
 	for in, want := range ok {
 		got, err := parseAddArgs(in, usageExpense)
@@ -33,6 +35,7 @@ func TestParseAddArgs(t *testing.T) {
 		"0 nada":       "maior que zero",
 		"999999999999": "grande demais",
 		"10 a #x #y":   "só uma #categoria",
+		"10 a @x @y":   "só uma @conta",
 		"<b>10</b> x":  "&lt;b&gt;", // entrada do usuário é escapada
 	}
 	for in, want := range bad {
