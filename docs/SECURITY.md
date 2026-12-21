@@ -31,7 +31,7 @@ este arquivo quando uma mudança alterar alguma das garantias abaixo.
 | **Segredos** | Só no `.env` da VPS (`chmod 600`), nunca no repositório (`.gitignore`) nem no chat. A config valida sem repetir valores nas mensagens de erro | `internal/config` |
 | **Contêineres** | App distroless, usuário não root, `read_only`, sem capacidades, `no-new-privileges`. Banco só com as capacidades que o entrypoint usa e sem porta exposta. Backup `read_only`, só com `DAC_OVERRIDE` (gravar na pasta do usuário da VPS) e `no-new-privileges`. `/healthz` só em `127.0.0.1` | `deploy/docker-compose.prod.yml` |
 | **Backup** | Cópia externa com rclone `crypt` (conteúdo e nomes criptografados). **Corrigido:** os dumps na VPS eram legíveis por qualquer usuário (`644`); agora são `600`, e só os `status.json`/`restore.json` ficam legíveis para o app | `deploy/backup/finai-backup` |
-| **Dependências** | `govulncheck` em todo PR (falha com vulnerabilidade alcançável, inclusive do Go). Dependabot semanal para Go, Actions e imagens; PostgreSQL de versão maior fica de fora (exige migração planejada) | `.github/workflows/ci.yml`, `.github/dependabot.yml` |
+| **Dependências** | `govulncheck` em todo PR (falha com vulnerabilidade alcançável, inclusive do Go). **Corrigido:** `golang.org/x/image` v0.30.0 → v0.49.0 (GO-2026-4962, GO-2026-4815). Dependabot semanal para Go, Actions e imagens; PostgreSQL de versão maior fica de fora (exige migração planejada) | `.github/workflows/ci.yml`, `.github/dependabot.yml` |
 
 ## Como trocar cada segredo
 

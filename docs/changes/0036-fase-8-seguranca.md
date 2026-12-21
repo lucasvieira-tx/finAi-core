@@ -17,7 +17,11 @@
     "Vou lembrar disso para …" passava do limite, o Telegram recusava e o dono via "Algo deu
     errado";
   - os **dumps na VPS** passam de `644` para `600` (`umask 077` no script); `status.json` e
-    `restore.json` continuam `644` para o app ler.
+    `restore.json` continuam `644` para o app ler;
+  - `golang.org/x/image` de v0.30.0 para v0.49.0: o primeiro `govulncheck` no CI achou
+    GO-2026-4962 (memória excessiva ao ler uma fonte SFNT, alcançável pelos gráficos) e
+    GO-2026-4815 (TIFF). As fontes são as embutidas do `gonum/plot`, não do usuário, mas a
+    correção é só uma versão menor.
 - **Compose de produção:**
   - app: `read_only`, `tmpfs: /tmp`, `cap_drop: [ALL]`, `no-new-privileges`;
   - db: `cap_drop: [ALL]` + só `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID` (o entrypoint
@@ -58,7 +62,9 @@ make test
   numa pasta do uid 1000; escrita fora de `/backups` foi recusada; o usuário do app (65532) lê
   o `status.json` e não lê o dump. `deploy/backup/test.sh` passou na imagem (com o rclone
   compilado localmente no lugar do `apk`, que não é acessível daqui; o CI monta a imagem real).
-- **govulncheck:** não roda aqui (o `vuln.go.dev` não é acessível); roda no CI.
+- **govulncheck:** não roda aqui (o `vuln.go.dev` não é acessível). No CI, falhou na primeira
+  execução com as duas vulnerabilidades do `golang.org/x/image` acima, como devia, e passou
+  depois da atualização.
 
 ## Impactos e limitações
 - Copiar um dump da VPS para fora agora precisa de `sudo` (guia §7).
