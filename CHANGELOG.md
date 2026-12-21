@@ -10,6 +10,14 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   logger JSON com mascaramento de segredos, `GET /healthz`, encerramento limpo
   ([0002](docs/changes/0002-fase-1-estrutura-go.md))
 - `Makefile`, `.golangci.yml` (golangci-lint v2) e `.env.example`
+- PostgreSQL com pgx, migrations com goose embutidas no binário e queries tipadas com sqlc
+  ([0003](docs/changes/0003-fase-1-postgres-migrations.md))
+- Schema inicial: `accounts`, `categories`, `transactions`, `processed_updates`, com
+  conta e categorias padrão
+- Subcomandos `finai migrate up|down|status`, `finai healthcheck`, `finai version`
+- `/healthz` passa a verificar o banco
+- `Dockerfile` (distroless, não-root) e `docker-compose.yml` (app + Postgres 17)
+- Testes de integração com banco real (testcontainers ou `TEST_DATABASE_URL`)
 
 ## [0.1.0] - 2026-12-21 — Fase 0: Documentação
 ### Adicionado
