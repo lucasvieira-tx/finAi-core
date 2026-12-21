@@ -1,7 +1,7 @@
 # 0036 — Revisão de segurança e endurecimento
 
 - **Fase:** 8
-- **Versão:** 1.0.0 (em andamento)
+- **Versão:** 1.0.0
 - **Branch:** `chore/f8-seguranca`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0007, 0016 (§4)

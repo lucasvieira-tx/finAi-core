@@ -1,7 +1,7 @@
 # 0034 — Observabilidade: `/status`, aviso de erro, batimento externo e `/healthz` com o agendador
 
 - **Fase:** 8
-- **Versão:** 1.0.0 (em andamento)
+- **Versão:** 1.0.0
 - **Branch:** `feat/f8-observabilidade`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0015, 0016 (§2)

@@ -63,7 +63,7 @@ docker login ghcr.io -u lucasvieira-tx   # cole o token como senha
 
 ```bash
 mkdir -p ~/finai && cd ~/finai
-V=v0.5.0   # a versão que você vai rodar
+V=v1.0.0   # a versão que você vai rodar
 curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/docker-compose.prod.yml
 curl -fsSL  https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/.env.example -o .env
 chmod 600 .env
@@ -87,7 +87,7 @@ docker compose -f docker-compose.prod.yml up -d   # recria o app com o valor nov
 
 ```bash
 docker compose -f docker-compose.prod.yml ps                 # app e db "healthy"
-curl -s 127.0.0.1:8080/healthz                               # {"status":"ok",...,"checks":{"database":"ok"}}
+curl -s 127.0.0.1:8080/healthz                               # {"status":"ok",...,"checks":{"database":"ok","scheduler":"ok"}}
 docker compose -f docker-compose.prod.yml logs -f app        # Ctrl+C para sair
 ```
 
@@ -100,14 +100,15 @@ No Telegram, mande `/start` e depois `/gasto 1 teste` e `/desfazer`.
 
 ```bash
 cd ~/finai
-sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.9.0/' .env
-curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.9.0/deploy/docker-compose.prod.yml
-docker compose pull app && docker compose up -d
+sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=1.1.0/' .env
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v1.1.0/deploy/docker-compose.prod.yml
+docker compose pull && docker compose up -d   # baixa o app e o backup
 docker compose logs --tail 50 app   # as migrations novas rodam sozinhas na subida
 ```
 
 Ao atualizar, compare o seu `.env` com o `.env.example` da versão nova: variáveis novas
-aparecem lá (ex.: as da IA na 0.4.0).
+aparecem lá (ex.: as da IA na 0.4.0). **Da 0.8.x para a 1.0.0** e o passo a passo completo
+(backup antes, conferir variáveis): [guia de operação](../docs/OPERATIONS.md#atualizar).
 
 **Rollback:** volte o `FINAI_VERSION` anterior e rode `docker compose up -d`.
 ⚠️ Se a versão nova tinha migrations, a versão antiga pode não entender o schema novo. Veja o

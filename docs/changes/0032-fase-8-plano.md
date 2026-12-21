@@ -1,7 +1,7 @@
 # 0032 — Plano da Fase 8 (robustez e v1.0.0)
 
 - **Fase:** 8
-- **Versão:** 1.0.0 (em andamento)
+- **Versão:** 1.0.0
 - **Branch:** `docs/f8-plano`
 - **Data:** 2026-12-21
 - **ADRs relacionadas:** 0007, 0012, 0015, 0016
