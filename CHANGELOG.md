@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [0.3.0] - 2026-12-21 — Fase 2: Bot Telegram + deploy
+Sem migrations novas (rollback para 0.2.0 é seguro).
+
 ### Adicionado
 - ADRs 0006 (Telegram por long polling) e 0007 (deploy via GHCR), aceitas
   ([0005](docs/changes/0005-fase-2-plano.md))
@@ -18,9 +22,13 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   ([0007](docs/changes/0007-fase-2-comandos-lancamento.md))
 - `internal/domain/money`: parse e formatação de valores em reais ↔ centavos
 - `internal/app`: casos de uso de lançamentos (`Ledger`)
+- Workflow Release: imagem `ghcr.io/lucasvieira-tx/finai-core` (amd64 + arm64) publicada ao
+  criar a tag ([0008](docs/changes/0008-fase-2-deploy-vps.md))
+- `deploy/docker-compose.prod.yml`, `deploy/.env.example` e o guia `deploy/README.md`
 
 ### Alterado
 - WORKFLOW: tags criadas pelo dono; orientação sobre PRs empilhados
+- `Dockerfile` com compilação cruzada para multi-arquitetura
 
 ## [0.2.0] - 2026-12-21 — Fase 1: Fundação
 ### Adicionado

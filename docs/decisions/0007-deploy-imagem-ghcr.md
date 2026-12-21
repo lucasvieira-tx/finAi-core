@@ -28,3 +28,8 @@ algum lugar.
 ## Consequências
 - Deploy reproduzível e versionado pelas tags
 - Exige criar um token de leitura do GHCR na VPS (passo único)
+
+## Nota de implementação (2026-12-21)
+O repositório é **público**, então a imagem no GHCR pode ser pública e a VPS baixa sem token. O
+token `read:packages` virou opcional, para quem preferir a imagem privada (ver `deploy/README.md`
+§4). A imagem é publicada para **amd64 e arm64**, cobrindo VPS x86 e ARM.

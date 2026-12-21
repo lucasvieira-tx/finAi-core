@@ -14,7 +14,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 ## Estado atual
 
 - **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
-- Fase 2 em andamento: bot com /gasto, /receita, /saldo, /extrato, /desfazer, /categorias. Falta o deploy na VPS.
+- Fase 2 concluída (v0.3.0): bot com /gasto, /receita, /saldo, /extrato, /desfazer, /categorias; deploy via GHCR (`deploy/README.md`).
 
 ## Onde está cada coisa
 
@@ -73,6 +73,8 @@ make migrate-up | migrate-down | migrate-status
 ```
 
 O CI (`.github/workflows/ci.yml`) roda lint, testes, `sqlc diff` e build da imagem em todo PR.
+O Release (`.github/workflows/release.yml`) publica a imagem no GHCR quando o dono cria a tag
+`vX.Y.Z`. A tag precisa ser igual ao arquivo `VERSION`. Produção: `deploy/` (compose + guia).
 
 Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`).
 
