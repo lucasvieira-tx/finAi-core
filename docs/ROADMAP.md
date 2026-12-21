@@ -95,6 +95,7 @@ vezes, a confirmação e a correção funcionam por botões, e o custo aparece n
 parcelas, e corrigir qualquer lançamento.
 - ✅ Plano e ADRs 0009/0010 aprovados em 2026-12-21
 - ✅ `feat/f4-respostas` ([0013](changes/0013-fase-4-respostas.md))
+- ✅ `feat/f4-categorias` ([0014](changes/0014-fase-4-categorias.md))
 
 | Branch | Entrega |
 |---|---|

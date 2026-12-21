@@ -103,6 +103,7 @@ func newLedgerBot(t *testing.T) *ledgerBot {
 	c := &fakeClient{}
 	d := NewDispatcher(owner, s.Queries, quiet)
 	d.SetClient(c)
+	d.SetInputs(s.Queries, nil)
 	l := app.NewLedger(s, clock)
 	f := &fakeAI{}
 	RegisterLedger(d, l, loc, nil)
@@ -117,6 +118,15 @@ func (b *ledgerBot) send(t *testing.T, text string) []sent {
 	b.nextID++
 	before := len(b.client.all())
 	b.d.Dispatch(t.Context(), msg(b.nextID, text))
+	return b.client.all()[before:]
+}
+
+// answer responde (reply) à mensagem do bot to.
+func (b *ledgerBot) answer(t *testing.T, text string, to int) []sent {
+	t.Helper()
+	b.nextID++
+	before := len(b.client.all())
+	b.d.Dispatch(t.Context(), reply(b.nextID, text, to))
 	return b.client.all()[before:]
 }
 

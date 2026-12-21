@@ -192,7 +192,7 @@ func (h *freeTextHandlers) pickRoot(ctx context.Context, c *Ctx, id int64) error
 			btns = append(btns, Button{Text: mark(cat.ID == v.CategoryID) + cat.Name, Data: cbData(actSet, ids, cid)})
 		}
 	}
-	rows := grid(btns, 2)
+	rows := grid2(btns)
 	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: cbData(actBack, ids)}})
 	return c.Edit(ctx, Reply{Text: "🏷️ <b>Escolha a categoria</b>\n" + h.card(v), Buttons: rows})
 }
@@ -222,7 +222,7 @@ func (h *freeTextHandlers) pickChild(ctx context.Context, c *Ctx, id, rootID int
 	if rootName == "" {
 		return Userf("Essa categoria não está mais disponível.")
 	}
-	rows := grid(btns, 2)
+	rows := grid2(btns)
 	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: cbData(actCats, ids)}})
 	return c.Edit(ctx, Reply{Text: "🏷️ <b>" + html.EscapeString(rootName) + "</b>\n" + h.card(v), Buttons: rows})
 }
@@ -274,10 +274,11 @@ func mark(selected bool) string {
 	return ""
 }
 
-func grid(btns []Button, perRow int) [][]Button {
+// grid2 arruma os botões em linhas de dois.
+func grid2(btns []Button) [][]Button {
 	var rows [][]Button
-	for i := 0; i < len(btns); i += perRow {
-		rows = append(rows, btns[i:min(i+perRow, len(btns))])
+	for i := 0; i < len(btns); i += 2 {
+		rows = append(rows, btns[i:min(i+2, len(btns))])
 	}
 	return rows
 }

@@ -20,3 +20,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0011 | [Texto livre com IA, confirmação e categorias aprendidas](0011-fase-3-texto-livre.md) | 3 | 0.4.0 | `feat/f3-texto-livre` |
 | 0012 | [Plano da Fase 4 (categorias, contas e edição)](0012-fase-4-plano.md) | 4 | 0.5.0 | `docs/f4-plano` |
 | 0013 | [Perguntas do bot respondidas por mensagem](0013-fase-4-respostas.md) | 4 | 0.5.0 | `feat/f4-respostas` |
+| 0014 | [Categorias pelo bot](0014-fase-4-categorias.md) | 4 | 0.5.0 | `feat/f4-categorias` |

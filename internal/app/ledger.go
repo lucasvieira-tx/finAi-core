@@ -86,6 +86,7 @@ type LedgerStore interface {
 	GetCategoryRule(ctx context.Context, arg sqlcgen.GetCategoryRuleParams) (sqlcgen.GetCategoryRuleRow, error)
 	UpsertCategoryRule(ctx context.Context, arg sqlcgen.UpsertCategoryRuleParams) error
 	TouchCategoryRule(ctx context.Context, id int64) error
+	CategoryStore
 }
 
 // Ledger registra e consulta lançamentos.
@@ -348,6 +349,7 @@ func (l *Ledger) Delete(ctx context.Context, id int64) error {
 type CategoryInfo struct {
 	ID       int64
 	ParentID int64 // 0 se raiz
+	Kind     Kind
 	Name     string
 	Parent   string // "" se raiz
 	Tag      string // como usar no comando, sem "#"
@@ -372,9 +374,9 @@ func (l *Ledger) Categories(ctx context.Context, kind Kind) ([]CategoryInfo, err
 	}
 	var out []CategoryInfo
 	for _, r := range roots {
-		out = append(out, CategoryInfo{ID: r.ID, Name: r.Name, Tag: Tag(r.Name)})
+		out = append(out, CategoryInfo{ID: r.ID, Kind: kind, Name: r.Name, Tag: Tag(r.Name)})
 		for _, ch := range children[r.ID] {
-			out = append(out, CategoryInfo{ID: ch.ID, ParentID: r.ID, Name: ch.Name, Parent: r.Name, Tag: Tag(ch.Name)})
+			out = append(out, CategoryInfo{ID: ch.ID, ParentID: r.ID, Kind: kind, Name: ch.Name, Parent: r.Name, Tag: Tag(ch.Name)})
 		}
 	}
 	return out, nil
