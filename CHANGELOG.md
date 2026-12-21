@@ -6,6 +6,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 
+### Adicionado
+- `docs/GUIA-DE-USO.md`: todas as ações do bot com exemplos ([0038](docs/changes/0038-guia-de-uso.md))
+
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,
 todas com padrão: veja "Da 0.8.x para a 1.0.0" em `docs/OPERATIONS.md`. Rollback para 0.8.0 é
