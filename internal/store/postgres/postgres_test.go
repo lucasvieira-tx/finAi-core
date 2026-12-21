@@ -1,0 +1,183 @@
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres"
+	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/pgtest"
+	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/sqlcgen"
+)
+
+var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
+
+// newStore abre um banco novo com todas as migrations aplicadas.
+func newStore(t *testing.T) *postgres.Store {
+	t.Helper()
+	ctx := t.Context()
+	s, err := postgres.Open(ctx, pgtest.New(t), 4)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(s.Close)
+	if err := s.Migrate(ctx, postgres.MigrateUp, quiet); err != nil {
+		t.Fatalf("Migrate up: %v", err)
+	}
+	return s
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func TestMigrationsAreIdempotentAndReversible(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+
+	if err := s.Migrate(ctx, postgres.MigrateUp, quiet); err != nil {
+		t.Fatalf("segundo up: %v", err)
+	}
+	if err := s.Migrate(ctx, postgres.MigrateStatus, quiet); err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	// desfaz tudo e reaplica
+	for range 2 {
+		if err := s.Migrate(ctx, postgres.MigrateDown, quiet); err != nil {
+			t.Fatalf("down: %v", err)
+		}
+	}
+	if err := s.Migrate(ctx, postgres.MigrateUp, quiet); err != nil {
+		t.Fatalf("up após down: %v", err)
+	}
+	if err := s.Migrate(ctx, "sideways", quiet); err == nil {
+		t.Error("comando inválido deveria falhar")
+	}
+}
+
+func TestSeed(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+
+	acc, err := s.GetDefaultAccount(ctx)
+	if err != nil {
+		t.Fatalf("GetDefaultAccount: %v", err)
+	}
+	if acc.Name != "Carteira" || acc.Type != "wallet" {
+		t.Errorf("conta padrão inesperada: %+v", acc)
+	}
+
+	expense, err := s.ListActiveCategories(ctx, "expense")
+	if err != nil {
+		t.Fatalf("ListActiveCategories: %v", err)
+	}
+	byName := map[string]sqlcgen.Category{}
+	for _, c := range expense {
+		byName[c.Name] = c
+	}
+	alim, delivery := byName["Alimentação"], byName["Delivery"]
+	if alim.ID == 0 || delivery.ParentID == nil || *delivery.ParentID != alim.ID {
+		t.Errorf("Delivery deveria ser subcategoria de Alimentação: %+v / %+v", alim, delivery)
+	}
+	if expense[0].ParentID != nil {
+		t.Error("raízes deveriam vir antes das subcategorias")
+	}
+
+	income, err := s.ListActiveCategories(ctx, "income")
+	if err != nil || len(income) != 4 {
+		t.Errorf("esperava 4 categorias de receita, veio %d (%v)", len(income), err)
+	}
+}
+
+func TestCreateAndGetTransaction(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	acc, _ := s.GetDefaultAccount(ctx)
+	cats, _ := s.ListActiveCategories(ctx, "expense")
+
+	when := time.Date(2026, 12, 20, 12, 30, 0, 0, time.UTC)
+	created, err := s.CreateTransaction(ctx, sqlcgen.CreateTransactionParams{
+		Kind: "expense", AmountCents: 4590, Description: "ifood", OccurredAt: when,
+		AccountID: acc.ID, CategoryID: &cats[0].ID, Status: "pending", Source: "command",
+	})
+	if err != nil {
+		t.Fatalf("CreateTransaction: %v", err)
+	}
+	got, err := s.GetTransaction(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("GetTransaction: %v", err)
+	}
+	if got.AmountCents != 4590 || !got.OccurredAt.Equal(when) || got.Status != "pending" || *got.CategoryID != cats[0].ID {
+		t.Errorf("transação lida difere da criada: %+v", got)
+	}
+}
+
+func TestTransactionConstraints(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	acc, _ := s.GetDefaultAccount(ctx)
+	base := sqlcgen.CreateTransactionParams{
+		Kind: "expense", AmountCents: 100, OccurredAt: time.Now(),
+		AccountID: acc.ID, Status: "confirmed", Source: "command",
+	}
+
+	cases := map[string]func(p *sqlcgen.CreateTransactionParams){
+		"valor zero":                   func(p *sqlcgen.CreateTransactionParams) { p.AmountCents = 0 },
+		"valor negativo":               func(p *sqlcgen.CreateTransactionParams) { p.AmountCents = -10 },
+		"tipo inválido":                func(p *sqlcgen.CreateTransactionParams) { p.Kind = "loan" },
+		"transferência sem destino":    func(p *sqlcgen.CreateTransactionParams) { p.Kind = "transfer" },
+		"transferência p/ mesma conta": func(p *sqlcgen.CreateTransactionParams) { p.Kind = "transfer"; p.TransferAccountID = ptr(acc.ID) },
+		"despesa com conta destino":    func(p *sqlcgen.CreateTransactionParams) { p.TransferAccountID = ptr(acc.ID) },
+		"conta inexistente":            func(p *sqlcgen.CreateTransactionParams) { p.AccountID = 999999 },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			p := base
+			mutate(&p)
+			_, err := s.CreateTransaction(ctx, p)
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) {
+				t.Fatalf("esperava erro de constraint do Postgres, veio %v", err)
+			}
+		})
+	}
+}
+
+func TestMarkUpdateProcessedIsIdempotent(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	for i, want := range []int64{1, 0, 0} {
+		n, err := s.MarkUpdateProcessed(ctx, 42)
+		if err != nil || n != want {
+			t.Errorf("chamada %d: n=%d err=%v, quer n=%d", i+1, n, err, want)
+		}
+	}
+}
+
+func TestHealthCheck(t *testing.T) {
+	s := newStore(t)
+	if s.Name() != "database" {
+		t.Errorf("Name = %q", s.Name())
+	}
+	if err := s.Check(t.Context()); err != nil {
+		t.Errorf("Check: %v", err)
+	}
+	s.Close()
+	if err := s.Check(context.Background()); err == nil {
+		t.Error("Check com pool fechado deveria falhar")
+	}
+}
+
+func TestOpenInvalidURLDoesNotLeakSecret(t *testing.T) {
+	_, err := postgres.Open(t.Context(), "postgres://u:supersecret@%zz", 0)
+	if err == nil {
+		t.Fatal("esperava erro")
+	}
+	if got := err.Error(); strings.Contains(got, "supersecret") {
+		t.Errorf("erro vazou a senha: %s", got)
+	}
+}

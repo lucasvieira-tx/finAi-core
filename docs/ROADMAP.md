@@ -28,7 +28,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 - PostgreSQL via Docker Compose, migrations, camada de repositório
 - Health check, Makefile, lint, CI (GitHub Actions: build + test + lint)
 - **Pronto quando:** `docker compose up` sobe o app + banco e as migrations rodam
-- ✅ Plano aprovado em 2026-12-21. Branches: `chore/f1-estrutura-go` ✅ · `chore/f1-postgres-migrations` ⬜ · `chore/f1-ci` ⬜
+- ✅ Plano aprovado em 2026-12-21. Branches: `chore/f1-estrutura-go` ✅ · `chore/f1-postgres-migrations` ✅ · `chore/f1-ci` ⬜
 
 ## Fase 2 — Bot Telegram + deploy
 **Objetivo:** primeiro uso real, ainda sem IA.

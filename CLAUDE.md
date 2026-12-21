@@ -14,7 +14,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 ## Estado atual
 
 - **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
-- Fase 1 em andamento: esqueleto Go pronto (config, logger, `/healthz`).
+- Fase 1 em andamento: esqueleto Go, PostgreSQL, migrations e Docker prontos; falta o CI.
 
 ## Onde está cada coisa
 
@@ -63,9 +63,16 @@ Requer Go 1.27+ e golangci-lint v2 compilado com Go ≥ 1.27.
 make help     # lista tudo
 make build    # bin/finai
 make run      # roda local (lê .env)
-make test     # testes com -race
+make test     # testes com -race (integração: Docker ou TEST_DATABASE_URL)
+make test-unit  # só unidade (-short)
 make lint     # golangci-lint
+make up       # app + Postgres no Docker (precisa de .env; ver .env.example)
+make sqlc     # regenera internal/store/postgres/sqlcgen após editar queries/*.sql
+make migration name=descricao   # novo arquivo em migrations/
+make migrate-up | migrate-down | migrate-status
 ```
+
+Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`).
 
 ## Estrutura do código
 
@@ -74,3 +81,14 @@ make lint     # golangci-lint
 - `internal/logger` — slog JSON com mascaramento (nomes de campo sensíveis em `sensitiveKeys`)
 - `internal/httpserver` — `net/http`; dependências entram no `/healthz` via `HealthChecker`
 - `internal/version` — versão via ldflags (fonte: arquivo `VERSION`)
+- `internal/store/postgres` — `Open`, `Migrate`, `Store` (embute `sqlcgen.Queries`)
+  - `queries/*.sql` → `make sqlc` → `sqlcgen/` (gerado, **não editar**)
+  - `pgtest` — `pgtest.New(t)` devolve a URL de um banco novo e isolado para testes
+- `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
+
+## Convenções de banco
+
+- IDs `BIGINT GENERATED ALWAYS AS IDENTITY`; datas `TIMESTAMPTZ` (gravadas em UTC)
+- Enums como `TEXT` + `CHECK` (fáceis de estender numa migration nova)
+- Exclusão lógica (`deleted_at` / `archived_at`): queries de leitura filtram `IS NULL`
+- `amount_cents` sempre positivo; o sinal vem de `kind`

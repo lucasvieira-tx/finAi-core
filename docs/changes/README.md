@@ -9,3 +9,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 |---|---|---|---|---|
 | 0001 | [Documentação inicial, PRD e decisões](0001-fase-0-documentacao.md) | 0 | 0.1.0 | `claude/gallant-volta-5gkrnf` (escopo: `docs/f0-prd`) |
 | 0002 | [Estrutura base do app em Go](0002-fase-1-estrutura-go.md) | 1 | 0.2.0 | `chore/f1-estrutura-go` |
+| 0003 | [PostgreSQL, migrations e Docker](0003-fase-1-postgres-migrations.md) | 1 | 0.2.0 | `chore/f1-postgres-migrations` |

@@ -24,6 +24,13 @@ type Config struct {
 	HTTPAddr string `env:"HTTP_ADDR" envDefault:":8080"`
 	Timezone string `env:"APP_TIMEZONE" envDefault:"America/Sao_Paulo"`
 
+	// DatabaseURL é a URL do PostgreSQL (postgres://usuario:senha@host:5432/banco?sslmode=disable).
+	DatabaseURL string `env:"DATABASE_URL,required,notEmpty"`
+	// DBMaxConns limita o pool de conexões; 0 usa o padrão do pgx.
+	DBMaxConns int32 `env:"DB_MAX_CONNS" envDefault:"5"`
+	// MigrateOnStart aplica as migrations pendentes ao subir o app.
+	MigrateOnStart bool `env:"MIGRATE_ON_START" envDefault:"true"`
+
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
 
@@ -70,6 +77,10 @@ func (c *Config) validate() error {
 		errs = append(errs, fmt.Errorf("APP_TIMEZONE inválido %q: %w", c.Timezone, err))
 	}
 	c.Location = loc
+
+	if c.DBMaxConns < 0 {
+		errs = append(errs, errors.New("DB_MAX_CONNS não pode ser negativo"))
+	}
 
 	if c.ShutdownTimeout <= 0 {
 		errs = append(errs, errors.New("SHUTDOWN_TIMEOUT deve ser maior que zero"))
