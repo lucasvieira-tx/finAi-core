@@ -36,6 +36,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 | Preciso de… | Leia |
 |---|---|
 | O que o produto deve fazer | `docs/PRD.md` |
+| O que o bot faz hoje, com exemplos (guia do usuário) | `docs/GUIA-DE-USO.md` |
 | Em que fase estamos / o que vem depois | `docs/ROADMAP.md` |
 | Como o código é organizado | `docs/ARCHITECTURE.md` |
 | Por que tal tecnologia foi escolhida (e se já foi aprovada) | `docs/decisions/` |
