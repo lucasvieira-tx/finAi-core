@@ -7,8 +7,8 @@
 - **ADRs relacionadas:** 0013, 0014
 
 ## O que mudou
-- ADR 0013 (consultas, perguntas em linguagem natural, relatórios e exportação), **proposta**
-- ADR 0014 (gráficos com `gonum/plot` e PDF com `go-pdf/fpdf`), **proposta**
+- ADR 0013 (consultas, perguntas em linguagem natural, relatórios e exportação), aprovada pelo dono em 2026-12-21
+- ADR 0014 (gráficos com `gonum/plot` e PDF com `go-pdf/fpdf`), aprovada pelo dono em 2026-12-21
 - Plano detalhado da Fase 6 no `docs/ROADMAP.md`
 - Fase 5 marcada como concluída (v0.6.0 publicada)
 

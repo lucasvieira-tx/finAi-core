@@ -1,8 +1,8 @@
 # 0014 — Gráficos com gonum/plot e PDF com go-pdf/fpdf
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 O `/relatorio` envia gráficos em PNG e o `/exportar pdf` envia um PDF (ADR 0013). A ADR 0004

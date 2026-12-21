@@ -1,8 +1,8 @@
 # 0013 — Consultas, perguntas em linguagem natural e relatórios
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 A Fase 6 cobre o PRD RF-06 (consultas), RF-10 (relatório e exportação) e os itens 5 (perguntas
