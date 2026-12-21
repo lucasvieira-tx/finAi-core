@@ -6,7 +6,7 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 ### Adicionado
-- ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL), propostas, e plano da
+- ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL), aceitas, e plano da
   Fase 5 ([0018](docs/changes/0018-fase-5-plano.md))
 
 ## [0.5.0] - 2026-12-21 — Fase 4: categorias, contas e edição

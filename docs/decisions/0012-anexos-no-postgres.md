@@ -1,8 +1,8 @@
 # 0012 — Comprovantes guardados no PostgreSQL
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 O PRD RF-03 pede que a imagem do comprovante "fique guardada e vinculada à transação" e possa

@@ -1,8 +1,8 @@
 # 0011 — Áudio e foto de comprovante com a IA
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 A Fase 5 cobre o PRD RF-02 (registro por áudio) e RF-03 (registro por foto de comprovante). O

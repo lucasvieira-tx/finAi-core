@@ -10,7 +10,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
 | 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
 | 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
-| 5 — Áudio e foto | ⏸️ (plano e ADRs 0011/0012 aguardando aprovação) | v0.6.0 |
+| 5 — Áudio e foto | 🟨 | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
 | 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
 | 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
@@ -137,8 +137,8 @@ qualquer lançamento, tudo com botões.
 ## Fase 5 — Áudio e foto
 **Objetivo:** registrar um gasto mandando uma mensagem de voz ou a foto do comprovante, com o
 mesmo cartão de confirmação do texto.
-- ⏸️ Plano e ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL) aguardando
-  aprovação
+- ✅ Plano e ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL) aprovados em
+  2026-12-21
 
 | Branch | Entrega |
 |---|---|

@@ -7,8 +7,8 @@
 - **ADRs relacionadas:** 0011, 0012
 
 ## O que mudou
-- ADR 0011 (áudio e foto de comprovante com a IA), **Proposta**
-- ADR 0012 (comprovantes guardados no PostgreSQL), **Proposta**
+- ADR 0011 (áudio e foto de comprovante com a IA), aprovada pelo dono em 2026-12-21
+- ADR 0012 (comprovantes guardados no PostgreSQL), aprovada pelo dono em 2026-12-21
 - Plano detalhado da Fase 5 no `docs/ROADMAP.md`
 - Fase 4 marcada como concluída (v0.5.0 publicada)
 
