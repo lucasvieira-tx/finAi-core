@@ -19,3 +19,5 @@ Decisões estruturais **só passam a Aceita com aprovação do dono do projeto.*
 | 0010 | Contas, cartão de crédito, faturas e parcelas | Aceita |
 | 0011 | Áudio e foto de comprovante com a IA (transcrição, imagem, limites, custo) | Aceita |
 | 0012 | Comprovantes guardados no PostgreSQL (`attachments`) | Aceita |
+| 0013 | Consultas, perguntas em linguagem natural, relatórios e exportação | Proposta |
+| 0014 | Gráficos com `gonum/plot` e PDF com `go-pdf/fpdf` | Proposta |

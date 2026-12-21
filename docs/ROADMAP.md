@@ -10,8 +10,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
 | 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
 | 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
-| 5 — Áudio e foto | 🟨 (código pronto; PRs, tag e uso real com o dono) | v0.6.0 |
-| 6 — Consultas e relatórios | ⬜ | v0.7.0 |
+| 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
+| 6 — Consultas e relatórios | ⏸️ (plano e ADRs 0013 e 0014 aguardando aprovação) | v0.7.0 |
 | 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
 | 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
 
@@ -183,9 +183,56 @@ no `/uso` separado por finalidade, o comprovante pode ser visto depois e nada de
 ou transcrição aparece nos logs.
 
 ## Fase 6 — Consultas e relatórios
-- `/gastos`, perguntas em linguagem natural → filtros estruturados
-- `/relatorio` com gráficos (PNG) + insights da IA
-- `/exportar` CSV e PDF
+**Objetivo:** saber para onde o dinheiro foi, por comando ou perguntando, e levar os dados para
+fora (relatório com gráficos, CSV e PDF).
+- ⏸️ Plano e ADRs 0013 (consultas, perguntas e relatórios) e 0014 (gráficos e PDF) aguardando
+  aprovação
+
+| Branch | Entrega |
+|---|---|
+| `docs/f6-plano` | ADRs 0013 e 0014, este plano, Fase 5 marcada como concluída |
+| `feat/f6-consultas` | `app.ParsePeriod` (`hoje`, `semana`, `mês passado`, `dezembro`, `30d`, `01/12 a 15/12`…), `app.Filter` e as consultas agregadas (total, por categoria com a raiz, por mês, maiores lançamentos). `/gastos` e `/receitas` com total, top 5 categorias e comparação com o período anterior. `/extrato` com período e filtros (`#categoria`, `@conta`, texto) |
+| `feat/f6-perguntas` | `intent` e `query` no schema do texto livre: "quanto gastei com uber esse mês?" vira um `app.Filter` validado e a resposta é montada pelo código (a IA não vê os números). Vale para voz. O cabeçalho mostra o que foi entendido |
+| `feat/f6-relatorio` | `gonum/plot` (ADR 0014), pacote `internal/report`. `/relatorio [mês]`: resumo vs. mês anterior, gráfico de despesas por categoria e de receitas × despesas em 6 meses, insights da IA a partir só de agregados (finalidade `insights` no `/uso`) |
+| `feat/f6-exportar` | `/exportar [período] [csv\|pdf]`: CSV para o Excel brasileiro (`;`, vírgula decimal, BOM, proteção contra fórmulas) e PDF com resumo, gráficos e tabela (até 2.000 linhas). `Client.SendDocument`. `VERSION` 0.7.0 |
+
+**Como vai ficar:**
+```
+Você: /gastos mês passado
+Bot:  💸 Gastos em novembro: R$ 4.210,30 (87 lançamentos) ▲ 8% vs. outubro
+      1. Alimentação  R$ 1.520,00  36%
+      2. Moradia      R$ 1.200,00  29%
+      3. Transporte   R$   610,40  14% …
+      [📋 Lançamentos] [📊 Relatório]
+
+Você: quanto gastei com uber esse mês?
+Bot:  🔎 Gastos · texto “uber” · 01/12 a 21/12
+      R$ 312,40 em 14 lançamentos
+      [📋 Lançamentos]
+
+Você: /relatorio
+Bot:  📊 Dezembro (até dia 21): receitas R$ 6.000,00 · despesas R$ 3.950,10 · saldo R$ 2.049,90
+      (imagem: despesas por categoria) (imagem: últimos 6 meses)
+      💡 Delivery subiu 40% em relação à média dos últimos 3 meses.
+      💡 Transporte caiu pela metade desde outubro. …
+
+Você: /exportar 2026 pdf
+Bot:  (documento finai-2026.pdf)
+```
+
+**Fora desta fase:**
+- os resumos automáticos semanal e mensal, que vão para a Fase 7, junto com o agendador das
+  recorrências;
+- a exportação em XLSX;
+- os gráficos de pizza (veja a ADR 0013 §5);
+- perguntas que comparam dois períodos ("gastei mais em novembro ou dezembro?"): o `/gastos` já
+  mostra a comparação com o período anterior.
+
+**Pronto quando:**
+- o `/gastos`, o `/extrato` com filtros, uma pergunta por texto ou voz, o `/relatorio` e o
+  `/exportar` funcionam no Telegram;
+- a IA nunca recebe lançamentos individuais nem devolve números que chegam ao usuário;
+- os logs não mostram valores nem descrições.
 
 ## Fase 7 — Orçamentos e recorrências
 - Orçamentos por categoria + alertas de 80% e 100%
