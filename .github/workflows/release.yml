@@ -1,5 +1,7 @@
-# Release: ao criar uma tag vX.Y.Z, publica a imagem no GHCR (ADR 0007).
-#   ghcr.io/lucasvieira-tx/finai-core:X.Y.Z, :X.Y e :latest  (linux/amd64 + linux/arm64)
+# Release: ao criar uma tag vX.Y.Z, publica as imagens no GHCR (ADRs 0007 e 0016).
+#   ghcr.io/lucasvieira-tx/finai-core:X.Y.Z, :X.Y e :latest    (o app)
+#   ghcr.io/lucasvieira-tx/finai-backup:X.Y.Z, :X.Y e :latest  (o backup, deploy/backup)
+#   (linux/amd64 + linux/arm64)
 name: Release
 
 on:
@@ -11,8 +13,15 @@ permissions:
 
 jobs:
   image:
-    name: Publica a imagem
+    name: Publica a imagem ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: finai-core
+            context: .
+          - name: finai-backup
+            context: deploy/backup
     permissions:
       contents: read
       packages: write # só este job pode publicar no GHCR
@@ -40,7 +49,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/lucasvieira-tx/finai-core # nomes no GHCR são sempre minúsculos
+          images: ghcr.io/lucasvieira-tx/${{ matrix.name }} # nomes no GHCR são sempre minúsculos
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -48,11 +57,11 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ${{ matrix.context }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: VERSION=${{ steps.meta.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

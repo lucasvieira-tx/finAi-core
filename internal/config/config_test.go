@@ -50,6 +50,9 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.WeeklySummaryEnabled || cfg.WeeklySummaryAt.String() != "20:00" || !cfg.MonthlySummaryEnabled || cfg.MonthlySummaryAt.String() != "09:00" {
 		t.Errorf("resumos: %+v", cfg)
 	}
+	if cfg.BackupStatusFile != "/backups/status.json" || cfg.BackupMaxAge != 26*time.Hour {
+		t.Errorf("backup: %q %s", cfg.BackupStatusFile, cfg.BackupMaxAge)
+	}
 	if lvl, _ := cfg.SlogLevel(); lvl != slog.LevelInfo {
 		t.Errorf("SlogLevel = %v, quer info", lvl)
 	}
@@ -78,6 +81,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.RecurringAt != (scheduler.Clock{Hour: 7, Minute: 30}) {
 		t.Errorf("RecurringAt = %s", cfg.RecurringAt)
+	}
+	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "BACKUP_MAX_AGE": "10m"})); err == nil {
+		t.Error("BACKUP_MAX_AGE curto deveria falhar")
 	}
 	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "RECURRING_AT": "25:00"})); err == nil {
 		t.Error("RECURRING_AT inválido deveria falhar")

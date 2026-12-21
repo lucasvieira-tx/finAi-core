@@ -186,6 +186,10 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `CloseBudgets(mês)`. No bot (`summaries.go`), `WeeklySummaryJob` e `MonthlySummaryJob`; o
   mensal reusa o envio do `/relatorio` por um `outbox` (`*Ctx` ou `notifyBox`). Botão
   `extnovo:` = extrato filtrado numa mensagem nova
+- `deploy/backup/` (ADR 0016) — imagem `finai-backup` (`postgres:17-alpine` + rclone + script
+  POSIX `finai-backup`; rode `shellcheck -s sh` e `deploy/backup/test.sh`): dump diário, cópia
+  `crypt`, `status.json`/`restore.json`. O app só lê: `internal/backup` (`Read`, `Problems`) e o job
+  `backup_check` (`telegram.BackupCheckJob`)
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

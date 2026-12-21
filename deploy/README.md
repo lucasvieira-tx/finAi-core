@@ -9,8 +9,9 @@ VPS
     ├── docker-compose.prod.yml   (deste repositório)
     └── .env                      (seus segredos, chmod 600)
          │
-         ├── app  ← ghcr.io/lucasvieira-tx/finai-core:<versão>  → api.telegram.org (saída)
-         └── db   ← postgres:17-alpine, volume "pgdata"
+         ├── app     ← ghcr.io/lucasvieira-tx/finai-core:<versão>    → api.telegram.org (saída)
+         ├── db      ← postgres:17-alpine, volume "pgdata"
+         └── backup  ← ghcr.io/lucasvieira-tx/finai-backup:<versão>  → ~/finai/backups + cópia externa
 ```
 
 ## 1. Requisitos
@@ -138,22 +139,76 @@ mostra `photo=true`. No Telegram, mande a foto de um cupom e depois `/uso`.
 As fotos ficam no PostgreSQL (tabela `attachments`) e entram no backup do banco; os bytes das
 fotos de lançamentos excluídos somem depois de 30 dias.
 
-## 7. Backup manual (até a Fase 8 automatizar)
+## 7. Backup (automático, 1.0.0)
+
+O serviço `backup` (ADR 0016) faz, todo dia às `BACKUP_AT` (03:30):
+1. o dump do banco em `~/finai/backups/finai-AAAA-MM-DD.dump` (inclui os comprovantes), conferido
+   com `pg_restore --list`;
+2. a limpeza dos dumps com mais de `BACKUP_KEEP_DAYS` (30) dias;
+3. a **cópia externa criptografada** com o rclone, se `BACKUP_REMOTE` estiver preenchido: 30
+   diários e 12 mensais. O provedor só vê arquivos cifrados, até os nomes;
+4. uma vez por mês (dia 2), o **ensaio de restauração**: restaura o último dump num banco
+   temporário, confere e apaga.
+
+O app lê `~/finai/backups/status.json` e `restore.json` e, às 07:00, avisa no Telegram se o backup
+atrasou (mais de `BACKUP_MAX_AGE`), se a cópia externa ou o ensaio falharam. Sem problema, não manda
+nada.
+
+### Configurar a cópia externa (Cloudflare R2, recomendado)
+
+1. No painel da Cloudflare: **R2 → Create bucket** (ex.: `finai-backup`). O plano grátis cobre 10 GB.
+2. **R2 → Manage API tokens → Create API token**, permissão **Object Read & Write** só nesse bucket.
+   Anote o *Access Key ID*, o *Secret Access Key* e o endpoint
+   `https://<account id>.r2.cloudflarestorage.com`.
+3. Escolha uma **senha do backup** forte e guarde num gerenciador de senhas, fora da VPS. **Sem
+   ela, os backups externos não podem ser abertos** (nem por você). Gere a versão para o `.env`:
+   ```bash
+   docker compose run --rm --entrypoint rclone backup obscure 'SUA SENHA DO BACKUP'
+   docker compose run --rm --entrypoint rclone backup obscure 'OUTRA SENHA (SALT)'
+   ```
+   (O `obscure` só esconde a senha no `.env`; não é criptografia. Por isso o `.env` fica com
+   `chmod 600`.)
+4. No `.env`, descomente e preencha o bloco de exemplo do R2 (`RCLONE_CONFIG_R2_*`,
+   `RCLONE_CONFIG_FINAI_*`) e `BACKUP_REMOTE=finai:backups`. Depois:
+   ```bash
+   docker compose up -d backup
+   docker compose exec backup finai-backup now    # faz um backup agora e manda a cópia
+   docker compose exec backup finai-backup list   # mostra os locais e os externos
+   ```
+
+Outros provedores: qualquer remote do rclone serve; só mudam as variáveis
+`RCLONE_CONFIG_<NOME>_*` (veja `rclone.org/docs`). **Backblaze B2:** `TYPE=b2`, `ACCOUNT`, `KEY`.
+**Google Drive:** `TYPE=drive`, `SCOPE=drive.file` e o `TOKEN` gerado com `rclone authorize "drive"`
+num computador com navegador. Em todos, o remote `crypt` por cima continua igual.
+
+### Comandos
 
 ```bash
-cd ~/finai && mkdir -p backups
-docker compose exec -T db pg_dump -U finai -d finai --clean --if-exists | gzip > backups/finai-$(date +%F).sql.gz
+docker compose exec backup finai-backup now            # backup agora
+docker compose exec backup finai-backup list           # backups locais e externos
+docker compose exec backup finai-backup test-restore   # ensaio de restauração agora
+docker compose logs --tail 50 backup                   # o que a rotina fez
 ```
 
-Restaurar (⚠️ substitui os dados atuais):
+### Restaurar (⚠️ substitui os dados atuais)
 
 ```bash
 docker compose stop app
-gunzip -c backups/finai-AAAA-MM-DD.sql.gz | docker compose exec -T db psql -U finai -d finai
+docker compose exec backup finai-backup list                       # escolha o arquivo
+docker compose exec backup finai-backup fetch finai-AAAA-MM-DD.dump # só se não estiver na VPS
+docker compose exec backup finai-backup restore finai-AAAA-MM-DD.dump --yes
 docker compose start app
 ```
 
-Guarde uma cópia **fora** da VPS (ex.: `scp` para o seu computador).
+**Numa VPS nova** (a antiga se perdeu): prepare como nas §2 e §5, com o mesmo `.env` (as
+variáveis do backup e a mesma senha do backup), e:
+```bash
+docker compose up -d db backup                     # sem o app
+docker compose exec backup finai-backup list       # os externos aparecem aqui
+docker compose exec backup finai-backup fetch finai-AAAA-MM-DD.dump
+docker compose exec backup finai-backup restore finai-AAAA-MM-DD.dump --yes
+docker compose up -d                               # sobe o app com os dados restaurados
+```
 
 ## 8. Comandos úteis
 

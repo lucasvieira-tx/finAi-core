@@ -77,6 +77,10 @@ type Config struct {
 	WeeklySummaryAt       scheduler.Clock `env:"WEEKLY_SUMMARY_AT" envDefault:"20:00"`
 	MonthlySummaryEnabled bool            `env:"MONTHLY_SUMMARY_ENABLED" envDefault:"true"`
 	MonthlySummaryAt      scheduler.Clock `env:"MONTHLY_SUMMARY_AT" envDefault:"09:00"`
+	// Backup (ADR 0016): o status que o container finai-backup grava e a idade máxima aceita do
+	// último dump. Sem a pasta do arquivo, a verificação diária não faz nada.
+	BackupStatusFile string        `env:"BACKUP_STATUS_FILE" envDefault:"/backups/status.json"`
+	BackupMaxAge     time.Duration `env:"BACKUP_MAX_AGE" envDefault:"26h"`
 
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
@@ -140,6 +144,10 @@ func (c *Config) validate() error {
 	}
 
 	errs = append(errs, c.validateAI()...)
+
+	if c.BackupMaxAge < time.Hour {
+		errs = append(errs, errors.New("BACKUP_MAX_AGE deve ser de pelo menos 1h (ex.: 26h)"))
+	}
 
 	if c.ShutdownTimeout <= 0 {
 		errs = append(errs, errors.New("SHUTDOWN_TIMEOUT deve ser maior que zero"))

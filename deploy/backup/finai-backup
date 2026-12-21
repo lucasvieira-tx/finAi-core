@@ -1,0 +1,241 @@
+#!/bin/sh
+# finai-backup — backup do banco do finAi (ADR 0016).
+#
+#   finai-backup run              rotina: espera BACKUP_AT e faz o backup do dia (padrão do container)
+#   finai-backup now              faz um backup agora (dump, conferência, retenção, cópia externa)
+#   finai-backup test-restore     restaura o último dump num banco temporário e confere
+#   finai-backup list             lista os backups locais e os do destino externo
+#   finai-backup fetch ARQUIVO    baixa um backup do destino externo para /backups
+#   finai-backup restore ARQUIVO --yes
+#                                 restaura ARQUIVO (de /backups) no banco, SUBSTITUINDO os dados.
+#                                 Pare o app antes: docker compose stop app
+#   finai-backup version          versões do pg_dump e do rclone
+#
+# Variáveis: PGHOST, PGUSER, PGPASSWORD, PGDATABASE (conexão); BACKUP_AT (03:30);
+# BACKUP_KEEP_DAYS (30); BACKUP_REMOTE (ex.: finai-crypt:finai; vazio = só local);
+# BACKUP_REMOTE_DAILY (30) e BACKUP_REMOTE_MONTHLY (12); RCLONE_CONFIG_* (o remote);
+# BACKUP_DIR (/backups); TZ (fuso do horário).
+#
+# Nada de dados do banco vai para a saída: só nomes de arquivo, tamanhos e erros das ferramentas.
+set -eu
+
+BACKUP_DIR="${BACKUP_DIR:-/backups}"
+BACKUP_AT="${BACKUP_AT:-03:30}"
+BACKUP_KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
+BACKUP_REMOTE="${BACKUP_REMOTE:-}"
+BACKUP_REMOTE_DAILY="${BACKUP_REMOTE_DAILY:-30}"
+BACKUP_REMOTE_MONTHLY="${BACKUP_REMOTE_MONTHLY:-12}"
+RESTORE_DB="finai_restore_test"
+STATUS="$BACKUP_DIR/status.json"
+RESTORE_STATUS="$BACKUP_DIR/restore.json"
+umask 022
+# Sem arquivo de configuração: o remote vem das variáveis RCLONE_CONFIG_* do .env.
+export RCLONE_CONFIG="${RCLONE_CONFIG-}"
+
+log() { printf '%s finai-backup: %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" >&2; }
+now_iso() { date '+%Y-%m-%dT%H:%M:%S%z'; }
+
+# json_str: o texto como string JSON (sem aspas, barras, quebras ou controles; até 300 caracteres).
+# shellcheck disable=SC1003 # o "\\" é a barra invertida, de propósito
+json_str() { printf '%s' "$1" | tr -d '\000-\037"\\' | cut -c1-300; }
+
+# write_json ARQUIVO CONTEÚDO: grava de uma vez (o app nunca lê um arquivo pela metade).
+write_json() { printf '%s\n' "$2" > "$1.tmp" && mv "$1.tmp" "$1"; }
+
+check_at() {
+	case "$BACKUP_AT" in
+	[01][0-9]:[0-5][0-9] | 2[0-3]:[0-5][0-9]) ;;
+	*) log "BACKUP_AT inválido: $BACKUP_AT (use HH:MM)"; exit 2 ;;
+	esac
+}
+
+# ---- backup ----
+
+backup_now() {
+	mkdir -p "$BACKUP_DIR"
+	day="${FINAI_BACKUP_TODAY:-$(date +%F)}" # FINAI_BACKUP_TODAY só para testes
+	file="finai-$day.dump"
+	path="$BACKUP_DIR/$file"
+	started="$(now_iso)"
+	err=""
+	remote="off"
+
+	log "dump de $PGDATABASE em $file"
+	if ! out="$(pg_dump -Fc --no-owner -f "$path.part" 2>&1)"; then
+		err="pg_dump: $out"
+	elif ! out="$(pg_restore --list "$path.part" 2>&1 >/dev/null)"; then
+		err="conferência do dump: $out"
+	fi
+	if [ -n "$err" ]; then
+		rm -f "$path.part"
+		log "falhou: $err"
+		write_json "$STATUS" "$(printf '{"ok":false,"at":"%s","error":"%s","last_ok":"%s","last_file":"%s","last_size":%s,"remote":"%s"}' \
+			"$started" "$(json_str "$err")" "$(field last_ok)" "$(field last_file)" "$(field last_size 0)" "$(field remote off)")"
+		return 1
+	fi
+	mv "$path.part" "$path"
+	size="$(wc -c < "$path" | tr -d ' ')"
+	log "ok: $file ($size bytes)"
+
+	# retenção local
+	find "$BACKUP_DIR" -maxdepth 1 -name 'finai-*.dump' -mtime +"$BACKUP_KEEP_DAYS" -print -delete 2>/dev/null | while read -r old; do log "apagado (local): ${old##*/}"; done
+
+	if [ -n "$BACKUP_REMOTE" ]; then
+		if out="$(upload "$path" "$day" 2>&1)"; then
+			remote="ok"
+			log "cópia externa ok"
+		else
+			remote="failed"
+			err="cópia externa: $out"
+			log "falhou: $err"
+		fi
+	fi
+	write_json "$STATUS" "$(printf '{"ok":true,"at":"%s","error":"%s","last_ok":"%s","last_file":"%s","last_size":%s,"remote":"%s"}' \
+		"$started" "$(json_str "$err")" "$started" "$file" "$size" "$remote")"
+	# 0 = tudo certo; 3 = o dump local está ok, mas a cópia externa falhou
+	if [ "$remote" = "failed" ]; then return 3; fi
+}
+
+# upload ARQUIVO DIA: diário sempre; no dia 1, também no mensal. Depois, a retenção do remote.
+# (Dentro de "if" o set -e não vale: cada passo devolve o erro sozinho.)
+upload() {
+	rclone copy --no-traverse "$1" "$BACKUP_REMOTE/daily" || return 1
+	case "$2" in *-01) rclone copy --no-traverse "$1" "$BACKUP_REMOTE/monthly" || return 1 ;; esac
+	rclone delete --min-age "$((BACKUP_REMOTE_DAILY + 1))d" "$BACKUP_REMOTE/daily" || return 1
+	# a pasta mensal só existe depois do primeiro dia 1: sem ela, o delete falharia (no S3/R2 o
+	# mkdir não faz nada)
+	rclone mkdir "$BACKUP_REMOTE/monthly" || return 1
+	rclone delete --min-age "$((BACKUP_REMOTE_MONTHLY * 31 + 1))d" "$BACKUP_REMOTE/monthly" || return 1
+}
+
+# field NOME [PADRÃO]: um campo do status.json anterior (para não perder o último sucesso).
+field() {
+	v=""
+	if [ -f "$STATUS" ]; then
+		v="$(sed -n "s/.*\"$1\":\"\{0,1\}\([^\",}]*\)\"\{0,1\}.*/\1/p" "$STATUS" | head -n1)"
+	fi
+	printf '%s' "${v:-${2:-}}"
+}
+
+latest() { find "$BACKUP_DIR" -maxdepth 1 -name 'finai-*.dump' | sort | tail -n1; }
+
+# ---- ensaio de restauração ----
+
+test_restore() {
+	file="$(latest)"
+	at="$(now_iso)"
+	if [ -z "$file" ]; then
+		write_json "$RESTORE_STATUS" "$(printf '{"ok":false,"at":"%s","file":"","error":"nenhum backup local"}' "$at")"
+		log "ensaio: nenhum backup local"
+		return 1
+	fi
+	log "ensaio de restauração de ${file##*/} em $RESTORE_DB"
+	err=""
+	dropdb --if-exists "$RESTORE_DB" >/dev/null 2>&1 || true
+	if ! out="$(createdb "$RESTORE_DB" 2>&1)"; then
+		err="createdb: $out"
+	elif ! out="$(pg_restore --no-owner --exit-on-error -d "$RESTORE_DB" "$file" 2>&1)"; then
+		err="pg_restore: $out"
+	else
+		for q in "SELECT count(*) FROM goose_db_version" "SELECT count(*) FROM accounts" "SELECT count(*) FROM categories"; do
+			n="$(psql -d "$RESTORE_DB" -tAc "$q" 2>&1)" || { err="conferência: $n"; break; }
+			case "$n" in '' | 0 | *[!0-9]*) err="conferência: tabela vazia ($q)"; break ;; esac
+		done
+	fi
+	dropdb --if-exists "$RESTORE_DB" >/dev/null 2>&1 || true
+	if [ -n "$err" ]; then
+		log "ensaio falhou: $err"
+		write_json "$RESTORE_STATUS" "$(printf '{"ok":false,"at":"%s","file":"%s","error":"%s"}' "$at" "${file##*/}" "$(json_str "$err")")"
+		return 1
+	fi
+	log "ensaio ok"
+	write_json "$RESTORE_STATUS" "$(printf '{"ok":true,"at":"%s","file":"%s","error":""}' "$at" "${file##*/}")"
+}
+
+# ---- rotina ----
+
+# due: já passou de BACKUP_AT hoje e o backup de hoje ainda não deu certo (tentativas a cada hora).
+due() {
+	hhmm="$(date +%H%M)"
+	at="$(printf '%s' "$BACKUP_AT" | tr -d :)"
+	[ "$hhmm" -ge "$at" ] || return 1
+	[ "$(cat "$BACKUP_DIR/.done" 2>/dev/null || true)" != "$(date +%F)" ] || return 1
+	last_try="$(cat "$BACKUP_DIR/.tried" 2>/dev/null || echo 0)"
+	[ $(($(date +%s) - last_try)) -ge 3600 ]
+}
+
+# restore_due: dia 2 em diante, se o último ensaio for de outro mês ou tiver falhado.
+restore_due() {
+	[ "$(date +%d)" -ge 2 ] 2>/dev/null || return 1
+	[ -f "$RESTORE_STATUS" ] || return 0
+	grep -q '"ok":true' "$RESTORE_STATUS" || return 0
+	! grep -q "\"at\":\"$(date +%Y-%m)" "$RESTORE_STATUS"
+}
+
+run() {
+	check_at
+	mkdir -p "$BACKUP_DIR"
+	log "rotina iniciada: backup diário às $BACKUP_AT ($(date +%Z)), destino externo: ${BACKUP_REMOTE:-desligado}"
+	while :; do
+		if due; then
+			date +%s > "$BACKUP_DIR/.tried"
+			rc=0
+			backup_now || rc=$?
+			# dump local ok (mesmo com a cópia externa falhando): o dia está feito; senão, de novo em 1h
+			if [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; then date +%F > "$BACKUP_DIR/.done"; fi
+			if restore_due; then test_restore || true; fi
+		fi
+		sleep 60
+	done
+}
+
+# ---- restauração manual ----
+
+fetch() {
+	[ -n "$BACKUP_REMOTE" ] || { log "BACKUP_REMOTE vazio: não há destino externo"; exit 2; }
+	name="${1##*/}"
+	for dir in daily monthly; do
+		if rclone copy --no-traverse "$BACKUP_REMOTE/$dir/$name" "$BACKUP_DIR" 2>/dev/null && [ -f "$BACKUP_DIR/$name" ]; then
+			log "baixado: $name (de $dir)"
+			return 0
+		fi
+	done
+	log "não achei $name no destino externo (veja: finai-backup list)"
+	exit 1
+}
+
+restore() {
+	[ "${2:-}" = "--yes" ] || { log "isto SUBSTITUI os dados de $PGDATABASE. Pare o app e rode: finai-backup restore ${1:-ARQUIVO} --yes"; exit 2; }
+	file="$BACKUP_DIR/${1##*/}"
+	[ -f "$file" ] || { log "não achei $file (use finai-backup fetch para baixar do destino externo)"; exit 1; }
+	pg_restore --list "$file" >/dev/null
+	log "restaurando ${file##*/} em $PGDATABASE"
+	pg_restore --clean --if-exists --no-owner --exit-on-error -d "$PGDATABASE" "$file"
+	log "restauração concluída; suba o app: docker compose start app"
+}
+
+list() {
+	echo "local ($BACKUP_DIR):"
+	find "$BACKUP_DIR" -maxdepth 1 -name 'finai-*.dump' | sort | while read -r f; do printf '  %s  %s bytes\n' "${f##*/}" "$(wc -c < "$f" | tr -d ' ')"; done
+	if [ -n "$BACKUP_REMOTE" ]; then
+		for dir in daily monthly; do
+			echo "externo ($dir):"
+			if out="$(rclone lsl "$BACKUP_REMOTE/$dir" 2>&1)"; then
+				printf '%s\n' "$out" | sort -k4 | sed '/^$/d; s/^/  /'
+			else
+				echo "  (indisponível: $(printf '%s' "$out" | tail -n1))"
+			fi
+		done
+	fi
+}
+
+case "${1:-run}" in
+run) run ;;
+now) backup_now ;;
+test-restore) test_restore ;;
+list) list ;;
+fetch) [ $# -ge 2 ] || { echo "uso: finai-backup fetch ARQUIVO" >&2; exit 2; }; fetch "$2" ;;
+restore) [ $# -ge 2 ] || { echo "uso: finai-backup restore ARQUIVO --yes" >&2; exit 2; }; restore "$2" "${3:-}" ;;
+version) pg_dump --version; rclone version | head -n1 ;;
+*) sed -n '2,15p' "$0" >&2; exit 2 ;;
+esac

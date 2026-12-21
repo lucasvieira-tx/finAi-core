@@ -301,6 +301,7 @@ Bot:  🗓️ Semana 15/12 a 21/12: despesas R$ 812,40 ▼ 12% · receitas R$ 0,
 fica sabendo quando algo quebra (inclusive quando o bot cai); um loop não queima a IA; e qualquer
 pessoa (ou IA) consegue operar, atualizar e restaurar seguindo um guia só.
 - ✅ Plano e ADR 0016 (backup, observabilidade e limites) aprovados em 2026-12-21
+- ✅ `feat/f8-backup` ([0033](changes/0033-fase-8-backup.md))
 
 | Branch | Entrega |
 |---|---|

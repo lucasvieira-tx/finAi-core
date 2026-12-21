@@ -37,6 +37,28 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080" # /healthz só para a própria VPS; long polling não precisa de porta aberta
+    volumes:
+      - ./backups:/backups:ro # só para ler o status do backup (ADR 0016)
+    mem_limit: 256m
+    logging: *logging
+
+  # Backup diário + cópia externa criptografada + ensaio de restauração mensal (ADR 0016).
+  # Comandos: docker compose exec backup finai-backup now | list | test-restore | fetch | restore
+  backup:
+    image: "ghcr.io/lucasvieira-tx/finai-backup:${FINAI_VERSION:?defina FINAI_VERSION no .env}"
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-finai}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-finai}
+      TZ: ${APP_TIMEZONE:-America/Sao_Paulo}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backups:/backups # os dumps ficam em ~/finai/backups na VPS
     mem_limit: 256m
     logging: *logging
 

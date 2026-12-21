@@ -8,6 +8,10 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 ### Adicionado
 - ADR 0016 (backup automático, observabilidade pelo bot e limites de uso), aceita, e plano da
   Fase 8 ([0032](docs/changes/0032-fase-8-plano.md))
+- Backup automático: imagem `finai-backup` e serviço `backup` no compose (dump diário às
+  `BACKUP_AT`, 30 dias na VPS, cópia externa criptografada com rclone, ensaio de restauração
+  mensal, `finai-backup now|list|test-restore|fetch|restore`). O app avisa no Telegram se o backup
+  atrasar ou falhar (`BACKUP_MAX_AGE`) ([0033](docs/changes/0033-fase-8-backup.md))
 
 ## [0.8.0] - 2026-12-21 — Fase 7: orçamentos e recorrências
 Migrations novas: `00007` (`job_runs`), `00008` (`budgets`, `budget_alerts`) e `00009`

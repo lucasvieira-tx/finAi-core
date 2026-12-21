@@ -85,3 +85,26 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Smoke test da imagem
         run: test "$(docker run --rm finai:ci version)" = "ci-${{ github.sha }}"
+
+  backup:
+    name: Imagem de backup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: shellcheck
+        run: shellcheck -s sh deploy/backup/finai-backup deploy/backup/test.sh
+      - uses: docker/setup-buildx-action@v3
+      - name: docker build
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/backup
+          push: false
+          load: true
+          tags: finai-backup:ci
+          cache-from: type=gha,scope=finai-backup
+          cache-to: type=gha,mode=max,scope=finai-backup
+      - name: Backup, cópia externa, ensaio e restauração
+        run: sh deploy/backup/test.sh finai-backup:ci
