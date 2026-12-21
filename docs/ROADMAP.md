@@ -8,8 +8,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 0 — Documentação e decisões | ✅ | v0.1.0 |
 | 1 — Fundação | ✅ | v0.2.0 |
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
-| 3 — IA no texto | 🟨 (código pronto; PRs, tag e primeira chamada real com o dono) | v0.4.0 |
-| 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
+| 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
+| 4 — Categorias, contas, edição | 🟨 | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
 | 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
@@ -91,9 +91,43 @@ o bot pede para reenviar a mensagem com ele, sem conversa em várias etapas.
 vezes, a confirmação e a correção funcionam por botões, e o custo aparece no `/uso`.
 
 ## Fase 4 — Categorias, contas e edição
-- CRUD de categorias e subcategorias pelo bot
-- Contas e cartões de crédito (fechamento e vencimento), transferências, parcelamento
-- Editar e excluir lançamentos
+**Objetivo:** organizar as próprias categorias e contas, usar cartão de crédito com fatura e
+parcelas, e corrigir qualquer lançamento.
+- ✅ Plano e ADRs 0009/0010 aprovados em 2026-12-21
+
+| Branch | Entrega |
+|---|---|
+| `docs/f4-plano` | ADRs 0009 e 0010, este plano, Fase 3 marcada como concluída |
+| `feat/f4-respostas` | Tabela `pending_inputs` e roteamento de respostas à pergunta do bot (ADR 0009) |
+| `feat/f4-categorias` | `/categorias` com botões: ➕ nova, ➕ subcategoria, ✏️ renomear, 🗄️ arquivar (com confirmação; "Outros" não sai). `/categoria nova Pets` em uma linha. Arquivada some das sugestões, do seletor e da IA; o histórico fica |
+| `feat/f4-contas` | `/contas`: listar, criar (tipo por botão, nome por resposta, saldo inicial), cartão com fechamento/vencimento, definir padrão, arquivar. `@conta` no `/gasto`/`/receita`; conta pelo texto livre (IA recebe os nomes); botão 🏦 Conta no cartão pendente. `/transferir 500 nubank carteira`. `/saldo` com cartões separados |
+| `feat/f4-cartao` | `/fatura [cartão]`: fatura aberta, próxima e vencimento. `/pagar [cartão]` (transferência com o valor da fatura fechada). Parcelamento: "tv 3000 em 10x no nubank" e `/gasto 3000 tv 10x @nubank` → cartão mostra "10x de R$ 300,00"; confirmar/cancelar/desfazer agem no grupo |
+| `feat/f4-edicao` | Botões ✏️ Editar e 🗑️ Excluir no lançamento confirmado e em `/extrato` (escolha numerada). Editar: valor, descrição, data (por resposta), categoria e conta (por botões). Parcelas: "só esta ou esta e as próximas". `VERSION` 0.5.0 |
+
+**Como vai ficar:**
+```
+Você: comprei uma tv de 3000 em 10x no nubank
+Bot:  📝 Confirma este lançamento?
+      💸 R$ 3.000,00 em 10x de R$ 300,00 · Compras
+      tv · Nubank (cartão) · hoje · 1ª parcela na fatura de janeiro
+      [✅ Confirmar] [🏷️ Categoria] [🏦 Conta] [❌ Cancelar]
+
+Você: /fatura
+Bot:  💳 Nubank — fatura aberta (fecha 05/01, vence 12/01): R$ 1.245,90
+      Próxima (fecha 05/02): R$ 300,00 (parcelas)
+      [Pagar fatura fechada]
+
+Você: /extrato → ✏️ Editar → 3 → Valor
+Bot:  ✏️ Novo valor para "uber":     (você responde: 23,50)
+Bot:  ✅ Atualizado · R$ 23,50 · App de transporte (Transporte)
+```
+
+**Fora desta fase:** orçamentos e recorrências (Fase 7), relatórios (Fase 6), juros/anuidade
+automáticos (lance à mão), importar extrato de banco.
+
+**Pronto quando:** dá para criar e arquivar categorias e contas pelo bot, lançar no cartão
+(inclusive parcelado), ver e pagar a fatura, transferir entre contas e editar ou excluir
+qualquer lançamento, tudo com botões.
 
 ## Fase 5 — Áudio e foto
 - Download de arquivos do Telegram, transcrição de voz

@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+### Adicionado
+- ADRs 0009 (entradas por resposta) e 0010 (contas, cartão, faturas e parcelas), aceitas, e
+  plano da Fase 4 ([0012](docs/changes/0012-fase-4-plano.md))
 
 ## [0.4.0] - 2026-12-21 — Fase 3: IA no texto
 Migrations novas `00003` (`ai_calls`) e `00004` (`category_rules`). Rollback para 0.3.0 é seguro:
