@@ -153,6 +153,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 			Name: "purge_attachments", Due: scheduler.Daily(scheduler.Clock{Hour: 3}, cfg.Location),
 			Run: func(ctx context.Context, _ time.Time) error { return purgeAttachments(ctx, ledger, log) },
 		})
+		sched.Add(scheduler.Job{
+			// sem gravar em job_runs: o next_on de cada recorrência já evita duplicar, e uma
+			// falha (banco fora) é tentada de novo no minuto seguinte
+			Name: "recurrences", Unclaimed: true, Due: scheduler.Daily(cfg.RecurringAt, cfg.Location),
+			Run: telegram.RecurringJob(dispatcher, ledger, cfg.Location, nil),
+		})
 	} else {
 		log.Info("agendador desligado (SCHEDULER_ENABLED=false)")
 	}

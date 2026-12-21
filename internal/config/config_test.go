@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/scheduler"
 )
 
 const testDB = "postgres://u:p@localhost:5432/finai"
@@ -42,6 +44,9 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.SchedulerEnabled {
 		t.Error("agendador deveria vir ligado")
 	}
+	if cfg.RecurringAt.String() != "08:00" {
+		t.Errorf("RecurringAt = %s, quer 08:00", cfg.RecurringAt)
+	}
 	if lvl, _ := cfg.SlogLevel(); lvl != slog.LevelInfo {
 		t.Errorf("SlogLevel = %v, quer info", lvl)
 	}
@@ -57,6 +62,7 @@ func TestLoadOverrides(t *testing.T) {
 		"DATABASE_URL":     testDB,
 		"DB_MAX_CONNS":     "10",
 		"MIGRATE_ON_START": "false",
+		"RECURRING_AT":     "7:30",
 	}))
 	if err != nil {
 		t.Fatalf("LoadFrom: %v", err)
@@ -66,6 +72,12 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if !cfg.IsProduction() || cfg.HTTPAddr != ":9000" || cfg.ShutdownTimeout != 3*time.Second || cfg.Location != time.UTC {
 		t.Errorf("overrides não aplicados: %+v", cfg)
+	}
+	if cfg.RecurringAt != (scheduler.Clock{Hour: 7, Minute: 30}) {
+		t.Errorf("RecurringAt = %s", cfg.RecurringAt)
+	}
+	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "RECURRING_AT": "25:00"})); err == nil {
+		t.Error("RECURRING_AT inválido deveria falhar")
 	}
 }
 

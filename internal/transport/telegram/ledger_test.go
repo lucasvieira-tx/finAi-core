@@ -81,10 +81,19 @@ type ledgerBot struct {
 	client *fakeClient
 	ai     *fakeAI
 	tr     *fakeTranscriber
+	l      *app.Ledger
+	loc    *time.Location
+	now    func() time.Time // nil = relógio real
 	nextID int64
 }
 
 func newLedgerBot(t *testing.T) *ledgerBot {
+	t.Helper()
+	return newLedgerBotAt(t, nil)
+}
+
+// newLedgerBotAt é o newLedgerBot com o relógio do teste (nil = relógio real, crescente).
+func newLedgerBotAt(t *testing.T, clock func() time.Time) *ledgerBot {
 	t.Helper()
 	s, err := postgres.Open(t.Context(), pgtest.New(t), 4)
 	if err != nil {
@@ -98,13 +107,18 @@ func newLedgerBot(t *testing.T) *ledgerBot {
 
 	// relógio real, mas estritamente crescente: ordem estável sem depender da resolução do relógio
 	last := time.Now().Add(-time.Hour)
-	clock := func() time.Time {
-		n := time.Now()
-		if !n.After(last) {
-			n = last.Add(time.Millisecond)
+	var appNow func() time.Time // relógio das telas: nil = time.Now
+	if clock == nil {
+		clock = func() time.Time {
+			n := time.Now()
+			if !n.After(last) {
+				n = last.Add(time.Millisecond)
+			}
+			last = n
+			return n
 		}
-		last = n
-		return n
+	} else {
+		appNow = clock
 	}
 
 	c := &fakeClient{}
@@ -114,15 +128,15 @@ func newLedgerBot(t *testing.T) *ledgerBot {
 	l := app.NewLedger(s, clock)
 	l.SetLocation(loc)
 	f := &fakeAI{}
-	RegisterLedger(d, l, loc, nil)
+	RegisterLedger(d, l, loc, appNow)
 	tr := &fakeTranscriber{}
-	ft := app.NewFreeText(l, f, loc, nil)
+	ft := app.NewFreeText(l, f, loc, appNow)
 	ft.SetTranscriber(tr)
-	RegisterFreeText(d, l, ft, loc, nil)
+	RegisterFreeText(d, l, ft, loc, appNow)
 	RegisterReports(d, l, f)
 	RegisterExport(d, l)
 	RegisterBasic(d, "test")
-	return &ledgerBot{d: d, client: c, ai: f, tr: tr}
+	return &ledgerBot{d: d, client: c, ai: f, tr: tr, l: l, loc: loc, now: appNow}
 }
 
 // send manda uma mensagem e devolve o que o bot respondeu.

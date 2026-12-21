@@ -14,6 +14,10 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Orçamentos: `/orcamento #categoria valor` (limite mensal; 0 remove) e `/orcamentos [mês]` com
   barra, quanto resta e o ritmo do mês; alertas de 80% e 100% junto com a confirmação do
   lançamento, uma vez por nível no mês (migration `00008`) ([0029](docs/changes/0029-fase-7-orcamentos.md))
+- Recorrências: `/recorrente [receita] valor descrição [#cat] [@conta] [quando]` e `/recorrentes`
+  (⏸️/▶️/🗑️). No dia, às `RECURRING_AT`, o lançamento chega pendente com "Foi pago?"; sem
+  duplicar e recuperando até 3 ocorrências perdidas (migration `00009`)
+  ([0030](docs/changes/0030-fase-7-recorrencias.md))
 
 ## [0.7.0] - 2026-12-21 — Fase 6: consultas e relatórios
 Sem migration nova. Rollback para 0.6.0 é seguro.
