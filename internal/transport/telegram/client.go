@@ -1,0 +1,77 @@
+package telegram
+
+import (
+	"context"
+
+	"github.com/go-telegram/bot"
+	"github.com/go-telegram/bot/models"
+)
+
+// Button é um botão inline. Data volta no callback (máx. 64 bytes, limite do Telegram).
+type Button struct {
+	Text string
+	Data string
+}
+
+// Reply é uma mensagem do bot. Text usa HTML do Telegram: escape o que vier do usuário
+// com html.EscapeString.
+type Reply struct {
+	Text    string
+	Buttons [][]Button // linhas de botões
+}
+
+// Client envia mensagens ao Telegram. Em produção é o botClient; nos testes, um fake.
+type Client interface {
+	Send(ctx context.Context, chatID int64, r Reply) error
+	Edit(ctx context.Context, chatID int64, messageID int, r Reply) error
+	AnswerCallback(ctx context.Context, callbackID, text string) error
+}
+
+// botClient implementa Client sobre a biblioteca go-telegram/bot.
+type botClient struct{ b *bot.Bot }
+
+func (c botClient) Send(ctx context.Context, chatID int64, r Reply) error {
+	_, err := c.b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:             chatID,
+		Text:               r.Text,
+		ParseMode:          models.ParseModeHTML,
+		ReplyMarkup:        keyboard(r.Buttons),
+		LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
+	})
+	return err
+}
+
+func (c botClient) Edit(ctx context.Context, chatID int64, messageID int, r Reply) error {
+	_, err := c.b.EditMessageText(ctx, &bot.EditMessageTextParams{
+		ChatID:             chatID,
+		MessageID:          messageID,
+		Text:               r.Text,
+		ParseMode:          models.ParseModeHTML,
+		ReplyMarkup:        keyboard(r.Buttons),
+		LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: bot.True()},
+	})
+	return err
+}
+
+func (c botClient) AnswerCallback(ctx context.Context, callbackID, text string) error {
+	_, err := c.b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
+		CallbackQueryID: callbackID,
+		Text:            text,
+	})
+	return err
+}
+
+// keyboard devolve nil sem botões: assim um Edit sem botões remove o teclado anterior.
+func keyboard(rows [][]Button) models.ReplyMarkup {
+	if len(rows) == 0 {
+		return &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{}}
+	}
+	kb := make([][]models.InlineKeyboardButton, len(rows))
+	for i, row := range rows {
+		kb[i] = make([]models.InlineKeyboardButton, len(row))
+		for j, b := range row {
+			kb[i][j] = models.InlineKeyboardButton{Text: b.Text, CallbackData: b.Data}
+		}
+	}
+	return &models.InlineKeyboardMarkup{InlineKeyboard: kb}
+}

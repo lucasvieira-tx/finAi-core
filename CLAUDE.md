@@ -14,7 +14,7 @@ Não há dashboard web. Roda em Docker numa VPS.
 ## Estado atual
 
 - **Versão:** ver `VERSION` · **Fase atual:** ver `docs/ROADMAP.md`
-- Fase 1 concluída: esqueleto Go, PostgreSQL, migrations, Docker e CI. Ainda não há bot nem regra de negócio.
+- Fase 2 em andamento: bot do Telegram conectado (whitelist, idempotência, /start, /ajuda).
 
 ## Onde está cada coisa
 
@@ -86,6 +86,12 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 - `internal/store/postgres` — `Open`, `Migrate`, `Store` (embute `sqlcgen.Queries`)
   - `queries/*.sql` → `make sqlc` → `sqlcgen/` (gerado, **não editar**)
   - `pgtest` — `pgtest.New(t)` devolve a URL de um banco novo e isolado para testes
+- `internal/transport/telegram` — bot (long polling). Para um comando novo:
+  `d.HandleCommand(telegram.Command{Name, Description, Usage, Handler})`; para botões:
+  `d.HandleCallback("prefixo", h)` com `CallbackData` = `"prefixo:dados"` (≤ 64 bytes).
+  Handlers recebem `*telegram.Ctx` (`Reply`/`Edit`/`Answer`), retornam `telegram.Userf(...)`
+  para mostrar um erro ao usuário, e usam HTML com `html.EscapeString` no que vier do usuário.
+  Teste com o `fakeClient` (unidade) ou com o `fakeTelegram` (ponta a ponta)
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco
