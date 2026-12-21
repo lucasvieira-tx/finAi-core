@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/lucasvieira-tx/finAi-core/internal/app"
 	"github.com/lucasvieira-tx/finAi-core/internal/config"
 	"github.com/lucasvieira-tx/finAi-core/internal/httpserver"
 	"github.com/lucasvieira-tx/finAi-core/internal/logger"
@@ -95,6 +96,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	}
 
 	dispatcher := telegram.NewDispatcher(cfg.TelegramAllowedUserID, store.Queries, log)
+	telegram.RegisterLedger(dispatcher, app.NewLedger(store, nil), cfg.Location, nil)
 	telegram.RegisterBasic(dispatcher, version.Version)
 
 	tgBot, err := telegram.NewBot(ctx, telegram.Options{

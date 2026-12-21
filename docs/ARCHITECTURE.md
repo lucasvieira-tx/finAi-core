@@ -22,8 +22,8 @@ Telegram Bot API ──▶│ transport/telegram  →  app/ (casos de uso)  → 
 cmd/finai/main.go            # entrypoint: carrega config, injeta dependências, sobe tudo
 internal/
   config/                    # leitura e validação de variáveis de ambiente
-  domain/                    # entidades e regras puras (Money, Transaction, Category…)
-  app/                       # casos de uso (RegisterTransaction, BuildReport…)
+  domain/money/              # reais ↔ centavos (Parse/Format)
+  app/                       # casos de uso (Ledger: lançar, extrato, saldo, desfazer…)
   store/postgres/            # pool pgx, migrations, queries (queries/*.sql → sqlcgen/ gerado)
     pgtest/                  # bancos isolados para testes de integração
   ai/                        # cliente OpenAI, prompts, schemas, registro de custo

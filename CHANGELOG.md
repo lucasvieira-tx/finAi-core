@@ -13,6 +13,11 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   proteção contra pânico, `/start`, `/ajuda` e menu de comandos
   ([0006](docs/changes/0006-fase-2-telegram-bot.md))
 - Variáveis `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_ID`, `TELEGRAM_MODE`, `TELEGRAM_POLL_TIMEOUT`
+- Comandos `/gasto`, `/receita` (com `#categoria`), `/saldo`, `/extrato` (paginado),
+  `/desfazer` (com confirmação e botão no cartão do lançamento) e `/categorias`
+  ([0007](docs/changes/0007-fase-2-comandos-lancamento.md))
+- `internal/domain/money`: parse e formatação de valores em reais ↔ centavos
+- `internal/app`: casos de uso de lançamentos (`Ledger`)
 
 ### Alterado
 - WORKFLOW: tags criadas pelo dono; orientação sobre PRs empilhados
