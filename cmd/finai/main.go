@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/lucasvieira-tx/finAi-core/internal/ai"
 	"github.com/lucasvieira-tx/finAi-core/internal/app"
 	"github.com/lucasvieira-tx/finAi-core/internal/config"
 	"github.com/lucasvieira-tx/finAi-core/internal/httpserver"
@@ -96,7 +97,25 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	}
 
 	dispatcher := telegram.NewDispatcher(cfg.TelegramAllowedUserID, store.Queries, log)
+	aiClient := ai.New(ai.Config{
+		Enabled:            cfg.AIEnabled(),
+		APIKey:             cfg.OpenAIAPIKey,
+		Model:              cfg.OpenAIModel,
+		PriceInputPer1M:    cfg.AIPriceInputMicro,
+		PriceOutputPer1M:   cfg.AIPriceOutputMicro,
+		MonthlyBudgetMicro: cfg.AIBudgetMicro,
+		Timeout:            cfg.AITimeout,
+		BaseURL:            cfg.OpenAIBaseURL,
+		Location:           cfg.Location,
+	}, store.Queries, log)
+	if cfg.AIEnabled() {
+		log.Info("IA ligada", "model", cfg.OpenAIModel, "monthly_budget", ai.FormatUSD(cfg.AIBudgetMicro))
+	} else {
+		log.Info("IA desligada (sem OPENAI_API_KEY ou AI_ENABLED=false)")
+	}
+
 	telegram.RegisterLedger(dispatcher, app.NewLedger(store, nil), cfg.Location, nil)
+	telegram.RegisterUsage(dispatcher, aiClient)
 	telegram.RegisterBasic(dispatcher, version.Version)
 
 	tgBot, err := telegram.NewBot(ctx, telegram.Options{

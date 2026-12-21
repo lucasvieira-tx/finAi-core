@@ -23,6 +23,19 @@ type Account struct {
 	UpdatedAt           time.Time
 }
 
+type AiCall struct {
+	ID           int64
+	Purpose      string
+	Model        string
+	InputTokens  int32
+	OutputTokens int32
+	CostMicroUsd int64
+	LatencyMs    int32
+	Success      bool
+	ErrorKind    *string
+	CreatedAt    time.Time
+}
+
 type Category struct {
 	ID         int64
 	Name       string

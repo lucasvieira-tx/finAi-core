@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/caarlos0/env/v11"
+
+	"github.com/lucasvieira-tx/finAi-core/internal/ai"
 )
 
 // Ambientes suportados.
@@ -38,6 +40,21 @@ type Config struct {
 	// TelegramMode: "polling" (ADR 0006). "webhook" fica para o futuro.
 	TelegramMode        string        `env:"TELEGRAM_MODE" envDefault:"polling"`
 	TelegramPollTimeout time.Duration `env:"TELEGRAM_POLL_TIMEOUT" envDefault:"50s"`
+
+	// IA (ADR 0008). Liga só com OPENAI_API_KEY preenchida; AI_ENABLED=false força desligar.
+	AIEnabledFlag     bool          `env:"AI_ENABLED" envDefault:"true"`
+	OpenAIAPIKey      string        `env:"OPENAI_API_KEY"`
+	OpenAIModel       string        `env:"OPENAI_MODEL"`
+	OpenAIPriceInput  string        `env:"OPENAI_PRICE_INPUT_PER_1M"`  // US$ por 1M tokens de entrada
+	OpenAIPriceOutput string        `env:"OPENAI_PRICE_OUTPUT_PER_1M"` // US$ por 1M tokens de saída
+	OpenAIBaseURL     string        `env:"OPENAI_BASE_URL"`            // opcional (proxy/compatível)
+	AIMonthlyBudget   string        `env:"AI_MONTHLY_BUDGET_USD" envDefault:"5"`
+	AITimeout         time.Duration `env:"AI_TIMEOUT" envDefault:"15s"`
+
+	// Valores derivados em Load (micro-dólares).
+	AIPriceInputMicro  int64 `env:"-"`
+	AIPriceOutputMicro int64 `env:"-"`
+	AIBudgetMicro      int64 `env:"-"`
 
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
@@ -100,6 +117,8 @@ func (c *Config) validate() error {
 		errs = append(errs, errors.New("TELEGRAM_POLL_TIMEOUT deve estar entre 5s e 60s"))
 	}
 
+	errs = append(errs, c.validateAI()...)
+
 	if c.ShutdownTimeout <= 0 {
 		errs = append(errs, errors.New("SHUTDOWN_TIMEOUT deve ser maior que zero"))
 	}
@@ -108,6 +127,34 @@ func (c *Config) validate() error {
 		return fmt.Errorf("config inválida: %w", errors.Join(errs...))
 	}
 	return nil
+}
+
+// AIEnabled indica se a IA deve ser usada: chave presente e não desligada por AI_ENABLED.
+func (c Config) AIEnabled() bool { return c.AIEnabledFlag && c.OpenAIAPIKey != "" }
+
+func (c *Config) validateAI() []error {
+	var errs []error
+	budget, err := ai.ParseUSD(c.AIMonthlyBudget)
+	if err != nil || budget <= 0 {
+		errs = append(errs, fmt.Errorf("AI_MONTHLY_BUDGET_USD inválido %q (ex.: 5 ou 2.50)", c.AIMonthlyBudget))
+	}
+	c.AIBudgetMicro = budget
+	if c.AITimeout < time.Second || c.AITimeout > 60*time.Second {
+		errs = append(errs, errors.New("AI_TIMEOUT deve estar entre 1s e 60s"))
+	}
+	if !c.AIEnabled() {
+		return errs
+	}
+	if strings.TrimSpace(c.OpenAIModel) == "" {
+		errs = append(errs, errors.New("OPENAI_MODEL é obrigatório quando a IA está ligada (escolha um modelo pequeno no painel da OpenAI)"))
+	}
+	if c.AIPriceInputMicro, err = ai.ParseUSD(c.OpenAIPriceInput); err != nil {
+		errs = append(errs, fmt.Errorf("OPENAI_PRICE_INPUT_PER_1M inválido %q (US$ por 1M tokens, ex.: 0.15)", c.OpenAIPriceInput))
+	}
+	if c.AIPriceOutputMicro, err = ai.ParseUSD(c.OpenAIPriceOutput); err != nil {
+		errs = append(errs, fmt.Errorf("OPENAI_PRICE_OUTPUT_PER_1M inválido %q (US$ por 1M tokens, ex.: 0.60)", c.OpenAIPriceOutput))
+	}
+	return errs
 }
 
 // SlogLevel converte LOG_LEVEL para slog.Level.

@@ -58,6 +58,8 @@ Lançamentos por comando já entram **confirmados** (você digitou os dados; nã
 ## Fase 3 — IA no texto
 **Objetivo:** mandar "gastei 45,90 no ifood ontem" e confirmar com um toque.
 - ✅ Plano e ADR 0008 aprovados em 2026-12-21
+- ✅ `feat/f3-cliente-ia` ([0010](changes/0010-fase-3-cliente-ia.md))
+- ⬜ `feat/f3-texto-livre`
 
 | Branch | Entrega |
 |---|---|
