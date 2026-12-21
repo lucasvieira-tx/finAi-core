@@ -7,6 +7,7 @@ package sqlcgen
 
 import (
 	"context"
+	"time"
 )
 
 const claimJobRun = `-- name: ClaimJobRun :execrows
@@ -26,4 +27,49 @@ func (q *Queries) ClaimJobRun(ctx context.Context, arg ClaimJobRunParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const databaseSize = `-- name: DatabaseSize :one
+SELECT pg_database_size(current_database())::bigint AS bytes
+`
+
+// Tamanho do banco em bytes (para o /status).
+func (q *Queries) DatabaseSize(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, databaseSize)
+	var bytes int64
+	err := row.Scan(&bytes)
+	return bytes, err
+}
+
+const lastJobRuns = `-- name: LastJobRuns :many
+SELECT job, max(ran_at)::timestamptz AS ran_at
+FROM job_runs
+GROUP BY job
+ORDER BY job
+`
+
+type LastJobRunsRow struct {
+	Job   string
+	RanAt time.Time
+}
+
+// Última execução gravada de cada job (para o /status).
+func (q *Queries) LastJobRuns(ctx context.Context) ([]LastJobRunsRow, error) {
+	rows, err := q.db.Query(ctx, lastJobRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LastJobRunsRow{}
+	for rows.Next() {
+		var i LastJobRunsRow
+		if err := rows.Scan(&i.Job, &i.RanAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

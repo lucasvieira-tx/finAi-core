@@ -96,3 +96,15 @@ func (tb *Bot) handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 	}
 	tb.d.Dispatch(ctx, req)
 }
+
+// Name implementa httpserver.HealthChecker (usado pelo batimento externo, não pelo /healthz:
+// o Telegram fora do ar não deve reiniciar o container).
+func (tb *Bot) Name() string { return "telegram" }
+
+// Check confirma que a API do Telegram responde (getMe).
+func (tb *Bot) Check(ctx context.Context) error {
+	if _, err := tb.b.GetMe(ctx); err != nil {
+		return fmt.Errorf("telegram indisponível") // o erro da biblioteca pode ter o token
+	}
+	return nil
+}

@@ -18,10 +18,15 @@ var sensitiveKeys = []string{
 
 // New cria um logger JSON com o nível dado, que mascara atributos sensíveis.
 func New(w io.Writer, level slog.Level) *slog.Logger {
-	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{
+	return slog.New(NewHandler(w, level))
+}
+
+// NewHandler é o handler JSON de New, para embrulhar (ex.: Alerter.Wrap).
+func NewHandler(w io.Writer, level slog.Level) slog.Handler {
+	return slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:       level,
 		ReplaceAttr: redact,
-	}))
+	})
 }
 
 func redact(_ []string, a slog.Attr) slog.Attr {

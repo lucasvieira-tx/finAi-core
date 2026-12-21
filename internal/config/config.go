@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"time"
 
@@ -82,6 +83,12 @@ type Config struct {
 	BackupStatusFile string        `env:"BACKUP_STATUS_FILE" envDefault:"/backups/status.json"`
 	BackupMaxAge     time.Duration `env:"BACKUP_MAX_AGE" envDefault:"26h"`
 
+	// Observabilidade (ADR 0016 §2): aviso no Telegram para cada erro novo do log e batimento
+	// externo opcional (GET a cada 5 min enquanto banco e Telegram respondem). A URL do
+	// batimento costuma ter um código secreto: nunca é logada.
+	ErrorAlertsEnabled bool   `env:"ERROR_ALERTS_ENABLED" envDefault:"true"`
+	HeartbeatURL       string `env:"HEARTBEAT_URL"`
+
 	// ShutdownTimeout é o tempo máximo para encerrar o app de forma limpa.
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
 
@@ -147,6 +154,12 @@ func (c *Config) validate() error {
 
 	if c.BackupMaxAge < time.Hour {
 		errs = append(errs, errors.New("BACKUP_MAX_AGE deve ser de pelo menos 1h (ex.: 26h)"))
+	}
+	if c.HeartbeatURL != "" {
+		// a mensagem não repete a URL (pode ter um código secreto)
+		if u, err := url.Parse(c.HeartbeatURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			errs = append(errs, errors.New("HEARTBEAT_URL inválida: use o endereço completo, ex.: https://hc-ping.com/<código>"))
+		}
 	}
 
 	if c.ShutdownTimeout <= 0 {

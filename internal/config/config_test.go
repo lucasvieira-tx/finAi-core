@@ -50,6 +50,9 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.WeeklySummaryEnabled || cfg.WeeklySummaryAt.String() != "20:00" || !cfg.MonthlySummaryEnabled || cfg.MonthlySummaryAt.String() != "09:00" {
 		t.Errorf("resumos: %+v", cfg)
 	}
+	if !cfg.ErrorAlertsEnabled || cfg.HeartbeatURL != "" {
+		t.Errorf("observabilidade: alerts=%v heartbeat=%q", cfg.ErrorAlertsEnabled, cfg.HeartbeatURL)
+	}
 	if cfg.BackupStatusFile != "/backups/status.json" || cfg.BackupMaxAge != 26*time.Hour {
 		t.Errorf("backup: %q %s", cfg.BackupStatusFile, cfg.BackupMaxAge)
 	}
@@ -84,6 +87,17 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "BACKUP_MAX_AGE": "10m"})); err == nil {
 		t.Error("BACKUP_MAX_AGE curto deveria falhar")
+	}
+	for _, u := range []string{"hc-ping.com/abc", "ftp://x/abc", "https://"} {
+		_, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "HEARTBEAT_URL": u}))
+		if err == nil {
+			t.Errorf("HEARTBEAT_URL %q deveria falhar", u)
+		} else if strings.Contains(err.Error(), "abc") {
+			t.Errorf("o erro não pode repetir a URL: %v", err)
+		}
+	}
+	if cfg, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "HEARTBEAT_URL": "https://hc-ping.com/abc"})); err != nil || cfg.HeartbeatURL == "" {
+		t.Errorf("HEARTBEAT_URL válida: %v", err)
 	}
 	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "RECURRING_AT": "25:00"})); err == nil {
 		t.Error("RECURRING_AT inválido deveria falhar")
