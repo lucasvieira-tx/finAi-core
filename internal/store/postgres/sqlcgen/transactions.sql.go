@@ -179,6 +179,50 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 	return i, err
 }
 
+const editConfirmedTransactions = `-- name: EditConfirmedTransactions :execrows
+
+UPDATE transactions AS t SET
+    amount_cents = COALESCE($1::BIGINT, t.amount_cents),
+    description  = COALESCE($2::TEXT, t.description),
+    occurred_at  = t.occurred_at + make_interval(secs => COALESCE($3::BIGINT, 0)),
+    category_id  = COALESCE($4::BIGINT, t.category_id),
+    account_id   = COALESCE($5::BIGINT, t.account_id),
+    updated_at   = now()
+FROM transactions AS x
+WHERE x.id = $6 AND x.deleted_at IS NULL AND x.status = 'confirmed'
+  AND t.deleted_at IS NULL
+  AND (t.id = x.id OR ($7::BOOLEAN AND t.installment_group_id = x.installment_group_id AND t.installment_n > x.installment_n))
+`
+
+type EditConfirmedTransactionsParams struct {
+	AmountCents  *int64
+	Description  *string
+	ShiftSeconds *int64
+	CategoryID   *int64
+	AccountID    *int64
+	ID           int64
+	Following    bool
+}
+
+// Edição de lançamento confirmado. Com following = true, vale também para as parcelas seguintes
+// do mesmo parcelamento (installment_n maior); sem parcelamento, só o próprio lançamento.
+// Campos nulos não mudam; shift_seconds desloca a data (a mesma diferença em todas as parcelas).
+func (q *Queries) EditConfirmedTransactions(ctx context.Context, arg EditConfirmedTransactionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, editConfirmedTransactions,
+		arg.AmountCents,
+		arg.Description,
+		arg.ShiftSeconds,
+		arg.CategoryID,
+		arg.AccountID,
+		arg.ID,
+		arg.Following,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getLastCreatedTransactionID = `-- name: GetLastCreatedTransactionID :one
 SELECT id FROM transactions
 WHERE deleted_at IS NULL AND status = 'confirmed'
@@ -391,6 +435,27 @@ type SetPendingTransactionCategoryParams struct {
 
 func (q *Queries) SetPendingTransactionCategory(ctx context.Context, arg SetPendingTransactionCategoryParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setPendingTransactionCategory, arg.CategoryID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const softDeleteConfirmedTransactions = `-- name: SoftDeleteConfirmedTransactions :execrows
+UPDATE transactions AS t SET deleted_at = now(), updated_at = now()
+FROM transactions AS x
+WHERE x.id = $1 AND x.deleted_at IS NULL AND x.status = 'confirmed'
+  AND t.deleted_at IS NULL
+  AND (t.id = x.id OR ($2::BOOLEAN AND t.installment_group_id = x.installment_group_id AND t.installment_n > x.installment_n))
+`
+
+type SoftDeleteConfirmedTransactionsParams struct {
+	ID        int64
+	Following bool
+}
+
+func (q *Queries) SoftDeleteConfirmedTransactions(ctx context.Context, arg SoftDeleteConfirmedTransactionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteConfirmedTransactions, arg.ID, arg.Following)
 	if err != nil {
 		return 0, err
 	}

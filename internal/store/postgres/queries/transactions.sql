@@ -94,3 +94,27 @@ SELECT COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_cents
 FROM transactions
 WHERE account_id = $1 AND deleted_at IS NULL AND status = 'confirmed'
   AND occurred_at >= sqlc.arg(from_at) AND occurred_at < sqlc.arg(to_at);
+
+-- Edição de lançamento confirmado. Com following = true, vale também para as parcelas seguintes
+-- do mesmo parcelamento (installment_n maior); sem parcelamento, só o próprio lançamento.
+
+-- name: EditConfirmedTransactions :execrows
+-- Campos nulos não mudam; shift_seconds desloca a data (a mesma diferença em todas as parcelas).
+UPDATE transactions AS t SET
+    amount_cents = COALESCE(sqlc.narg(amount_cents)::BIGINT, t.amount_cents),
+    description  = COALESCE(sqlc.narg(description)::TEXT, t.description),
+    occurred_at  = t.occurred_at + make_interval(secs => COALESCE(sqlc.narg(shift_seconds)::BIGINT, 0)),
+    category_id  = COALESCE(sqlc.narg(category_id)::BIGINT, t.category_id),
+    account_id   = COALESCE(sqlc.narg(account_id)::BIGINT, t.account_id),
+    updated_at   = now()
+FROM transactions AS x
+WHERE x.id = sqlc.arg(id) AND x.deleted_at IS NULL AND x.status = 'confirmed'
+  AND t.deleted_at IS NULL
+  AND (t.id = x.id OR (sqlc.arg(following)::BOOLEAN AND t.installment_group_id = x.installment_group_id AND t.installment_n > x.installment_n));
+
+-- name: SoftDeleteConfirmedTransactions :execrows
+UPDATE transactions AS t SET deleted_at = now(), updated_at = now()
+FROM transactions AS x
+WHERE x.id = sqlc.arg(id) AND x.deleted_at IS NULL AND x.status = 'confirmed'
+  AND t.deleted_at IS NULL
+  AND (t.id = x.id OR (sqlc.arg(following)::BOOLEAN AND t.installment_group_id = x.installment_group_id AND t.installment_n > x.installment_n));

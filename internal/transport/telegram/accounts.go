@@ -358,7 +358,7 @@ func (h *accountHandlers) transfer(ctx context.Context, c *Ctx) error {
 	}
 	return c.Reply(ctx, Reply{
 		Text:    "✅ <b>Transferência registrada</b>\n" + h.h.card(v),
-		Buttons: [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + strconv.FormatInt(v.ID, 10)}}},
+		Buttons: doneButtons(v.ID),
 	})
 }
 
