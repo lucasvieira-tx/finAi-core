@@ -13,7 +13,7 @@
 | Driver Postgres | `github.com/jackc/pgx/v5` | Padrão de fato, performático |
 | Queries | `sqlc` (gera Go tipado a partir de SQL) | SQL explícito, sem ORM, checado em build |
 | Migrations | `github.com/pressly/goose/v3` | SQL puro, roda embutido no binário |
-| Scheduler | `github.com/robfig/cron/v3` | Simples e estável |
+| Scheduler | próprio (`internal/scheduler`, tabela `job_runs`) | recupera o que ficou para trás e não repete depois de um reinício (decidido na ADR 0015, no lugar do `robfig/cron`) |
 | Logs | `log/slog` (stdlib) | Logs em JSON sem dependência |
 | Config | `github.com/caarlos0/env/v11` | Env → struct, com validação |
 | Gráficos | `gonum.org/v1/plot` | PNG para enviar no chat (decidido na ADR 0014) |
