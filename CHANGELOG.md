@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+### Adicionado
+- ADR 0008 (uso da OpenAI) e plano da Fase 3 ([0009](docs/changes/0009-fase-3-plano.md))
 
 ## [0.3.0] - 2026-12-21 — Fase 2: Bot Telegram + deploy
 Sem migrations novas (rollback para 0.2.0 é seguro).

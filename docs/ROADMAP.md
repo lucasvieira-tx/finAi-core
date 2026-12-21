@@ -7,8 +7,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 |---|---|---|
 | 0 — Documentação e decisões | ✅ | v0.1.0 |
 | 1 — Fundação | ✅ | v0.2.0 |
-| 2 — Bot Telegram + deploy | ✅ código pronto · ⏳ primeiro deploy real na VPS | v0.3.0 |
-| 3 — IA no texto | ⏸️ (plano a apresentar) | v0.4.0 |
+| 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
+| 3 — IA no texto | 🟨 | v0.4.0 |
 | 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
@@ -56,10 +56,37 @@ Lançamentos por comando já entram **confirmados** (você digitou os dados; nã
 `/saldo` e no `/extrato`.
 
 ## Fase 3 — IA no texto
-- Cliente OpenAI com structured outputs, extração de transação de texto livre
-- Sugestão de categoria + regras aprendidas por correção
-- Cartão de confirmação com botões inline
-- Registro de custo por chamada (`ai_calls`)
+**Objetivo:** mandar "gastei 45,90 no ifood ontem" e confirmar com um toque.
+- ✅ Plano e ADR 0008 aprovados em 2026-12-21
+
+| Branch | Entrega |
+|---|---|
+| `docs/f3-plano` | ADR 0008 e este plano |
+| `feat/f3-cliente-ia` | `internal/ai`: cliente OpenAI (structured outputs, timeout), tabela `ai_calls` com custo por chamada, teto mensal, `AI_ENABLED`, comando `/uso` |
+| `feat/f3-texto-livre` | Extração de lançamento do texto livre; lançamento `pending` + cartão `[✅ Confirmar] [🏷️ Categoria] [❌ Cancelar]`; seletor de categoria por botões (categoria → subcategoria); tabela `category_rules` (aprende com as correções e vale também no `/gasto` sem tag); `VERSION` 0.4.0 |
+
+**Como vai ficar:**
+```
+Você: gastei 45,90 no ifood ontem
+Bot:  💸 R$ 45,90 · Delivery (Alimentação)
+      ifood · Carteira · ontem
+      [✅ Confirmar] [🏷️ Categoria] [❌ Cancelar]
+Você: (toca em ✅)
+Bot:  ✅ Despesa registrada …                         [↩️ Desfazer]
+
+Você: recebi 1200 do freela do site
+Bot:  💰 R$ 1.200,00 · Freelance …  [✅] [🏷️] [❌]
+
+Você: /uso
+Bot:  IA em dezembro: 37 chamadas · US$ 0,04 de US$ 5,00
+```
+
+**Fora desta fase (vai para as próximas):** perguntas ("quanto gastei com uber?") → Fase 6;
+escolher a conta pelo texto ("no nubank") → Fase 4; áudio e foto → Fase 5. Se faltar o valor,
+o bot pede para reenviar a mensagem com ele, sem conversa em várias etapas.
+
+**Pronto quando:** texto livre vira um lançamento pendente com a categoria certa na maioria das
+vezes, a confirmação e a correção funcionam por botões, e o custo aparece no `/uso`.
 
 ## Fase 4 — Categorias, contas e edição
 - CRUD de categorias e subcategorias pelo bot
