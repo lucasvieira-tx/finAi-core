@@ -27,6 +27,8 @@ const (
 	actRoot  = "root" // abrir as subcategorias de uma raiz
 	actSet   = "set"  // escolher a categoria
 	actBack  = "back" // voltar ao cartão
+	actAcc   = "acc"  // abrir o seletor de conta
+	actSetAc = "seta" // escolher a conta
 )
 
 const freeTextHint = "✍️ Pode escrever normalmente, ex.: <i>gastei 45,90 no ifood ontem</i> ou " +
@@ -55,7 +57,11 @@ func (h *freeTextHandlers) text(ctx context.Context, c *Ctx) error {
 	if err != nil {
 		return freeTextError(err)
 	}
-	return c.Reply(ctx, h.pendingReply(v))
+	r, err := h.pendingReply(ctx, v)
+	if err != nil {
+		return err
+	}
+	return c.Reply(ctx, r)
 }
 
 // freeTextError traduz os erros do texto livre e da IA em mensagens ao usuário.
@@ -79,17 +85,48 @@ func freeTextError(err error) error {
 	return err
 }
 
-// pendingReply é o cartão do lançamento pendente com os botões de ação.
-func (h *freeTextHandlers) pendingReply(v app.TxView) Reply {
+// pendingReply é o cartão do lançamento pendente com os botões de ação. O botão 🏦 Conta só
+// aparece quando há mais de uma conta.
+func (h *freeTextHandlers) pendingReply(ctx context.Context, v app.TxView) (Reply, error) {
 	id := strconv.FormatInt(v.ID, 10)
-	return Reply{
-		Text: "📝 <b>Confirma este lançamento?</b>\n" + h.card(v),
-		Buttons: [][]Button{{
-			{Text: "✅ Confirmar", Data: cbData(actOK, id)},
-			{Text: "🏷️ Categoria", Data: cbData(actCats, id)},
-			{Text: "❌ Cancelar", Data: cbData(actNo, id)},
-		}},
+	accs, err := h.l.Accounts(ctx)
+	if err != nil {
+		return Reply{}, err
 	}
+	row := []Button{{Text: "✅ Confirmar", Data: cbData(actOK, id)}, {Text: "🏷️ Categoria", Data: cbData(actCats, id)}}
+	if len(accs) > 1 {
+		row = append(row, Button{Text: "🏦 Conta", Data: cbData(actAcc, id)})
+	}
+	row = append(row, Button{Text: "❌ Cancelar", Data: cbData(actNo, id)})
+	return Reply{Text: "📝 <b>Confirma este lançamento?</b>\n" + h.card(v), Buttons: grid2(row)}, nil
+}
+
+func (h *freeTextHandlers) editPending(ctx context.Context, c *Ctx, v app.TxView) error {
+	r, err := h.pendingReply(ctx, v)
+	if err != nil {
+		return err
+	}
+	return c.Edit(ctx, r)
+}
+
+// pickAccount mostra as contas ativas para o lançamento pendente.
+func (h *freeTextHandlers) pickAccount(ctx context.Context, c *Ctx, id int64) error {
+	v, err := h.pending(ctx, id)
+	if err != nil {
+		return err
+	}
+	accs, err := h.l.Accounts(ctx)
+	if err != nil {
+		return err
+	}
+	ids := strconv.FormatInt(id, 10)
+	var btns []Button
+	for _, a := range accs {
+		btns = append(btns, Button{Text: mark(a.ID == v.AccountID) + typeEmoji(a.Type) + " " + a.Name, Data: cbData(actSetAc, ids, strconv.FormatInt(a.ID, 10))})
+	}
+	rows := grid2(btns)
+	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: cbData(actBack, ids)}})
+	return c.Edit(ctx, Reply{Text: "🏦 <b>Escolha a conta</b>\n" + h.card(v), Buttons: rows})
 }
 
 func cbData(parts ...string) string { return cbPrefix + ":" + strings.Join(parts, ":") }
@@ -126,7 +163,20 @@ func (h *freeTextHandlers) callback(ctx context.Context, c *Ctx) error {
 		if err != nil {
 			return err
 		}
-		return c.Edit(ctx, h.pendingReply(v))
+		return h.editPending(ctx, c, v)
+	case actAcc:
+		return h.pickAccount(ctx, c, id)
+	case actSetAc:
+		v, err := h.l.SetPendingAccount(ctx, id, catID)
+		if errors.Is(err, app.ErrNotFound) {
+			if _, gerr := h.l.Get(ctx, id); gerr == nil {
+				return Userf("Essa conta não existe mais.")
+			}
+		}
+		if err != nil {
+			return pendingError(err)
+		}
+		return h.editPending(ctx, c, v)
 	}
 	return Userf("Este botão não está mais disponível.")
 }
@@ -235,7 +285,7 @@ func (h *freeTextHandlers) setCategory(ctx context.Context, c *Ctx, id, catID in
 	if err != nil {
 		return pendingError(err)
 	}
-	if err := c.Edit(ctx, h.pendingReply(v)); err != nil {
+	if err := h.editPending(ctx, c, v); err != nil {
 		return err
 	}
 	msg := "Categoria alterada"

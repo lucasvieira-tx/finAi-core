@@ -30,13 +30,24 @@ type Ledger interface {
 	CreateCategory(ctx context.Context, kind app.Kind, name string, parentID int64) (app.CategoryInfo, error)
 	RenameCategory(ctx context.Context, id int64, name string) (app.CategoryInfo, error)
 	ArchiveCategory(ctx context.Context, id int64) (int64, error)
+
+	Accounts(ctx context.Context) ([]app.Account, error)
+	Account(ctx context.Context, id int64) (app.Account, error)
+	CreateAccount(ctx context.Context, in app.NewAccount) (app.Account, error)
+	RenameAccount(ctx context.Context, id int64, name string) (app.Account, error)
+	SetInitialBalance(ctx context.Context, id, cents int64) (app.Account, error)
+	SetCardDays(ctx context.Context, id int64, closing, due int) (app.Account, error)
+	SetDefault(ctx context.Context, id int64) (app.Account, error)
+	ArchiveAccount(ctx context.Context, id int64) error
+	Transfer(ctx context.Context, cents int64, fromRef, toRef, desc string) (app.TxView, error)
+	SetPendingAccount(ctx context.Context, id, accountID int64) (app.TxView, error)
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
 const StatementPageSize = 10
 
 const (
-	usageExpense = "/gasto 45,90 ifood #delivery"
+	usageExpense = "/gasto 45,90 ifood #delivery @nubank"
 	usageIncome  = "/receita 5000 salário #salario"
 )
 
@@ -60,6 +71,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	d.HandleCommand(Command{Name: "extrato", Description: "Últimos lançamentos", Handler: h.statement})
 	d.HandleCommand(Command{Name: "desfazer", Description: "Desfaz o último lançamento", Handler: h.undoPrompt})
 	registerCategories(d, l)
+	registerAccounts(d, l, h)
 
 	d.HandleCallback("extrato", h.statementPage)
 	d.HandleCallback("desfazer", h.undo)
@@ -67,11 +79,12 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 
 // ---- /gasto e /receita ----
 
-// addArgs são os argumentos de /gasto e /receita: "<valor> [descrição] [#categoria]".
+// addArgs são os argumentos de /gasto e /receita: "<valor> [descrição] [#categoria] [@conta]".
 type addArgs struct {
 	cents int64
 	desc  string
 	tag   string
+	acc   string
 }
 
 func parseAddArgs(args, usage string) (addArgs, error) {
@@ -93,6 +106,13 @@ func parseAddArgs(args, usage string) (addArgs, error) {
 	out.cents = cents
 	var words []string
 	for _, tok := range tokens[1:] {
+		if strings.HasPrefix(tok, "@") && len(tok) > 1 {
+			if out.acc != "" {
+				return addArgs{}, Userf("Use só uma @conta por lançamento.")
+			}
+			out.acc = strings.TrimPrefix(tok, "@")
+			continue
+		}
 		if !strings.HasPrefix(tok, "#") {
 			words = append(words, tok)
 			continue
@@ -128,7 +148,7 @@ func (h *ledgerHandlers) add(kind app.Kind, usage string) HandlerFunc {
 		if err != nil {
 			return err
 		}
-		v, err := h.l.Add(ctx, app.AddInput{Kind: kind, AmountCents: a.cents, Description: a.desc, CategoryTag: a.tag, Source: app.SourceCommand})
+		v, err := h.l.Add(ctx, app.AddInput{Kind: kind, AmountCents: a.cents, Description: a.desc, CategoryTag: a.tag, AccountRef: a.acc, Source: app.SourceCommand})
 		if err != nil {
 			return ledgerError(err)
 		}
@@ -160,7 +180,7 @@ func ledgerError(err error) error {
 	case errors.Is(err, app.ErrDescTooLong):
 		return Userf("A descrição pode ter no máximo %d caracteres.", app.MaxDescriptionLen)
 	}
-	return err
+	return accountError(err)
 }
 
 // ---- /saldo ----
@@ -173,12 +193,34 @@ func (h *ledgerHandlers) balance(ctx context.Context, c *Ctx) error {
 	var b strings.Builder
 	b.WriteString("<b>Saldo</b>\n")
 	var total int64
+	var accounts, cards int
 	for _, bal := range bals {
+		if bal.Card {
+			cards++
+			continue
+		}
+		accounts++
 		total += bal.Cents
 		fmt.Fprintf(&b, "🏦 %s: <b>%s</b>\n", html.EscapeString(bal.Account), money.Format(bal.Cents))
 	}
-	if len(bals) > 1 {
-		fmt.Fprintf(&b, "\nTotal: <b>%s</b>", money.Format(total))
+	if accounts > 1 {
+		fmt.Fprintf(&b, "\nTotal: <b>%s</b>\n", money.Format(total))
+	}
+	if cards > 0 {
+		b.WriteString("\n<b>Cartões</b>\n")
+		for _, bal := range bals {
+			if !bal.Card {
+				continue
+			}
+			switch {
+			case bal.Cents < 0:
+				fmt.Fprintf(&b, "💳 %s: <b>%s</b> a pagar\n", html.EscapeString(bal.Account), money.Format(-bal.Cents))
+			case bal.Cents > 0:
+				fmt.Fprintf(&b, "💳 %s: %s de crédito\n", html.EscapeString(bal.Account), money.Format(bal.Cents))
+			default:
+				fmt.Fprintf(&b, "💳 %s: nada a pagar\n", html.EscapeString(bal.Account))
+			}
+		}
 	}
 	return c.Reply(ctx, Reply{Text: strings.TrimRight(b.String(), "\n")})
 }
@@ -297,14 +339,21 @@ func (h *ledgerHandlers) card(v app.TxView) string {
 	if v.Description != "" {
 		line2 = append(line2, html.EscapeString(v.Description))
 	}
-	line2 = append(line2, html.EscapeString(v.Account), h.when(v.OccurredAt))
+	acc := html.EscapeString(v.Account)
+	if v.Kind == app.KindTransfer {
+		acc += " → " + html.EscapeString(v.ToAccount)
+	}
+	line2 = append(line2, acc, h.when(v.OccurredAt))
 	return fmt.Sprintf("%s <b>%s</b> · %s\n%s", emoji(v.Kind), money.Format(v.AmountCents),
 		html.EscapeString(v.CategoryLabel()), strings.Join(line2, " · "))
 }
 
 func emoji(k app.Kind) string {
-	if k == app.KindIncome {
+	switch k {
+	case app.KindIncome:
 		return "💰"
+	case app.KindTransfer:
+		return "🔁"
 	}
 	return "💸"
 }

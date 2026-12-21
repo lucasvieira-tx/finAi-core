@@ -12,6 +12,13 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   migration `00005`), base para renomear e editar ([0013](docs/changes/0013-fase-4-respostas.md))
 - `/categorias` com botões para criar, criar subcategoria, renomear e arquivar; `/categoria nova`
   em uma linha ([0014](docs/changes/0014-fase-4-categorias.md))
+- `/contas` (criar conta ou cartão, renomear, saldo inicial, dias do cartão, conta padrão,
+  arquivar), `@conta` no `/gasto`/`/receita`, conta pelo texto livre, botão 🏦 Conta,
+  `/transferir` ([0015](docs/changes/0015-fase-4-contas.md))
+
+### Alterado
+- `/saldo` mostra os cartões separados, com o valor a pagar; o total soma só as contas
+- A IA recebe também os nomes das contas (ADR 0010 §6)
 
 ## [0.4.0] - 2026-12-21 — Fase 3: IA no texto
 Migrations novas `00003` (`ai_calls`) e `00004` (`category_rules`). Rollback para 0.3.0 é seguro:

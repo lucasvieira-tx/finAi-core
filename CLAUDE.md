@@ -101,6 +101,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta
 - `internal/app/categories.go` — `CreateCategory`/`RenameCategory`/`ArchiveCategory`: nome ≤ 40,
   #tag única por tipo (inclui subcategorias), 2 níveis, "Outros" protegida, arquivar leva as subs
+- `internal/app/accounts.go` — contas: `@nome` único (tag do nome), `ResolveAccount` (tag exata ou
+  começo único), `Transfer` (kind `transfer`, sem categoria), padrão trocada em transação
+  (`postgres.Store.SetDefaultAccount`), cartão exige dias de fechamento/vencimento
 - `internal/app/freetext.go` — `FreeText.Interpret`: prompt + schema + validação de cada campo da
   IA → `Ledger.Add` com `Pending: true`. Categoria: `#tag` digitada → regra aprendida → sugestão da
   IA → Outros. Pendentes saem do saldo/extrato/`/desfazer`; `Confirm`/`Cancel`/`SetCategory`

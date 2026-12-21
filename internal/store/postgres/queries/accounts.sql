@@ -31,3 +31,29 @@ LEFT JOIN transactions t
 WHERE a.archived_at IS NULL
 GROUP BY a.id
 ORDER BY a.is_default DESC, a.name;
+
+-- name: CreateAccount :one
+INSERT INTO accounts (name, type, initial_balance_cents, closing_day, due_day)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: RenameAccount :execrows
+UPDATE accounts SET name = $2, updated_at = now() WHERE id = $1 AND archived_at IS NULL;
+
+-- name: SetAccountInitialBalance :execrows
+UPDATE accounts SET initial_balance_cents = $2, updated_at = now() WHERE id = $1 AND archived_at IS NULL;
+
+-- name: SetCardDays :execrows
+UPDATE accounts SET closing_day = $2, due_day = $3, updated_at = now()
+WHERE id = $1 AND type = 'credit_card' AND archived_at IS NULL;
+
+-- name: ClearDefaultAccount :exec
+UPDATE accounts SET is_default = FALSE, updated_at = now() WHERE is_default;
+
+-- name: MakeDefaultAccount :execrows
+UPDATE accounts SET is_default = TRUE, updated_at = now() WHERE id = $1 AND archived_at IS NULL;
+
+-- name: ArchiveAccount :execrows
+-- A conta padrão não pode ser arquivada (troque a padrão antes).
+UPDATE accounts SET archived_at = now(), updated_at = now()
+WHERE id = $1 AND NOT is_default AND archived_at IS NULL;
