@@ -51,3 +51,14 @@ func TestParseUpdate(t *testing.T) {
 		}
 	}
 }
+
+func TestParseReply(t *testing.T) {
+	u := &models.Update{ID: 9, Message: &models.Message{
+		ID: 20, From: &models.User{ID: 7}, Chat: models.Chat{ID: 99}, Text: "23,50",
+		ReplyToMessage: &models.Message{ID: 15},
+	}}
+	req, ok := parseUpdate(u)
+	if !ok || req.ReplyToMessageID != 15 || req.Text != "23,50" {
+		t.Errorf("resposta: %+v ok=%v", req, ok)
+	}
+}

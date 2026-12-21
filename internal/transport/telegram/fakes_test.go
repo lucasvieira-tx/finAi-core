@@ -25,11 +25,11 @@ type fakeClient struct {
 	err error
 }
 
-func (f *fakeClient) Send(_ context.Context, chatID int64, r Reply) error {
+func (f *fakeClient) Send(_ context.Context, chatID int64, r Reply) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.out = append(f.out, sent{Kind: "send", ChatID: chatID, Reply: r})
-	return f.err
+	f.out = append(f.out, sent{Kind: "send", ChatID: chatID, Reply: r, MessageID: 1000 + len(f.out)})
+	return 1000 + len(f.out) - 1, f.err
 }
 
 func (f *fakeClient) Edit(_ context.Context, chatID int64, messageID int, r Reply) error {

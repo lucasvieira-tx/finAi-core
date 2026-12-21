@@ -107,7 +107,10 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `d.HandleCallback("prefixo", h)` com `CallbackData` = `"prefixo:dados"` (≤ 64 bytes).
   Handlers recebem `*telegram.Ctx` (`Reply`/`Edit`/`Answer`), retornam `telegram.Userf(...)`
   para mostrar um erro ao usuário, e usam HTML com `html.EscapeString` no que vier do usuário.
-  Teste com o `fakeClient` (unidade) ou com o `fakeTelegram` (ponta a ponta)
+  Teste com o `fakeClient` (unidade) ou com o `fakeTelegram` (ponta a ponta).
+  Para pedir um texto depois de um botão (ADR 0009): `c.Ask(ctx, Reply{Text, Placeholder},
+  telegram.Input{Action, TargetID})` + `d.HandleReply(action, fn)`; só a resposta à pergunta
+  chega em `fn`; `Userf` no `fn` reenvia a pergunta com o erro
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

@@ -19,6 +19,10 @@ type Request struct {
 	Command string // nome do comando em minúsculas, sem "/" e sem "@bot" ("" se não for comando)
 	Args    string // texto depois do comando, sem espaços nas pontas
 
+	// ReplyToMessageID é a mensagem que esta responde (0 se não é resposta). Usado nas
+	// perguntas abertas do bot (ADR 0009).
+	ReplyToMessageID int
+
 	// Clique em botão inline
 	CallbackID   string
 	CallbackData string
@@ -42,6 +46,9 @@ func parseUpdate(u *models.Update) (req Request, ok bool) {
 		req.MessageID = m.ID
 		req.Text = m.Text
 		req.Command, req.Args = splitCommand(m.Text)
+		if m.ReplyToMessage != nil {
+			req.ReplyToMessageID = m.ReplyToMessage.ID
+		}
 		return req, true
 
 	case u.CallbackQuery != nil:

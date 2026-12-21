@@ -57,6 +57,16 @@ type CategoryRule struct {
 	UpdatedAt  time.Time
 }
 
+type PendingInput struct {
+	ChatID    int64
+	MessageID int64
+	Action    string
+	TargetID  int64
+	Payload   string
+	ExpiresAt time.Time
+	CreatedAt time.Time
+}
+
 type ProcessedUpdate struct {
 	UpdateID    int64
 	ProcessedAt time.Time
