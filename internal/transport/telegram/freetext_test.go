@@ -12,11 +12,13 @@ import (
 )
 
 type fakeAI struct {
-	out map[string]any
-	err error
+	out  map[string]any
+	err  error
+	last ai.Request
 }
 
-func (f *fakeAI) Structured(_ context.Context, _ ai.Request, out any) error {
+func (f *fakeAI) Structured(_ context.Context, req ai.Request, out any) error {
+	f.last = req
 	if f.err != nil {
 		return f.err
 	}

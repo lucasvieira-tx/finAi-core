@@ -108,9 +108,13 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 		Timeout:            cfg.AITimeout,
 		BaseURL:            cfg.OpenAIBaseURL,
 		Location:           cfg.Location,
+
+		TranscribeModel:       cfg.OpenAITranscribeModel,
+		PriceTranscribePerMin: cfg.AITranscribeMicro,
 	}, store.Queries, log)
 	if cfg.AIEnabled() {
-		log.Info("IA ligada", "model", cfg.OpenAIModel, "monthly_budget", ai.FormatUSD(cfg.AIBudgetMicro))
+		log.Info("IA ligada", "model", cfg.OpenAIModel, "monthly_budget", ai.FormatUSD(cfg.AIBudgetMicro),
+			"audio", aiClient.CanTranscribe())
 	} else {
 		log.Info("IA desligada (sem OPENAI_API_KEY ou AI_ENABLED=false)")
 	}
@@ -118,7 +122,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	ledger := app.NewLedger(store, nil)
 	ledger.SetLocation(cfg.Location)
 	telegram.RegisterLedger(dispatcher, ledger, cfg.Location, nil)
-	telegram.RegisterFreeText(dispatcher, ledger, app.NewFreeText(ledger, aiClient, cfg.Location, nil), cfg.Location, nil)
+	freeText := app.NewFreeText(ledger, aiClient, cfg.Location, nil)
+	freeText.SetTranscriber(aiClient)
+	telegram.RegisterFreeText(dispatcher, ledger, freeText, cfg.Location, nil)
 	telegram.RegisterUsage(dispatcher, aiClient)
 	telegram.RegisterBasic(dispatcher, version.Version)
 

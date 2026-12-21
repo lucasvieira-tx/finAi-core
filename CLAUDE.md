@@ -100,7 +100,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   User, SchemaName, Schema}, &out)`: JSON Schema estrito, timeout, registra custo em `ai_calls`,
   respeita o teto mensal. Trate `ErrDisabled`/`ErrBudgetExceeded`/`ErrUnavailable`/`ErrRefused`/
   `ErrTruncated`/`ErrInvalidOutput` com mensagem amigável e saída pelos comandos. Custos em
-  micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta
+  micro-US$ (`int64`). Nunca logue o texto enviado nem a resposta.
+  Áudio: `Client.Transcribe(ctx, bytes, "voz.ogg", mime, segundos)` (custo = segundos × preço/min,
+  finalidade `transcribe`); `app.FreeText.InterpretAudio` transcreve e segue o texto livre
 - `internal/app/categories.go` — `CreateCategory`/`RenameCategory`/`ArchiveCategory`: nome ≤ 40,
   #tag única por tipo (inclui subcategorias), 2 níveis, "Outros" protegida, arquivar leva as subs
 - `internal/app/accounts.go` — contas: `@nome` único (tag do nome), `ResolveAccount` (tag exata ou

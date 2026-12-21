@@ -140,6 +140,7 @@ mesmo cartão de confirmação do texto.
 - ✅ Plano e ADRs 0011 (áudio e foto com a IA) e 0012 (comprovantes no PostgreSQL) aprovados em
   2026-12-21
 - ✅ `feat/f5-arquivos` ([0019](changes/0019-fase-5-arquivos.md))
+- ✅ `feat/f5-audio` ([0020](changes/0020-fase-5-audio.md))
 
 | Branch | Entrega |
 |---|---|

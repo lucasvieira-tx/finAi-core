@@ -32,6 +32,8 @@ type Source string
 const (
 	SourceCommand Source = "command" // /gasto ou /receita (entra confirmado)
 	SourceText    Source = "text"    // texto livre interpretado pela IA (entra pendente)
+	SourceAudio   Source = "audio"   // mensagem de voz transcrita (entra pendente)
+	SourcePhoto   Source = "photo"   // foto de comprovante (entra pendente)
 )
 
 // Status de um lançamento.
@@ -120,6 +122,7 @@ func NewLedger(store LedgerStore, now func() time.Time) *Ledger {
 // TxView é um lançamento pronto para exibição.
 type TxView struct {
 	ID             int64
+	Source         Source // só em Get
 	Kind           Kind
 	AmountCents    int64
 	Description    string
@@ -241,7 +244,7 @@ func (l *Ledger) Get(ctx context.Context, id int64) (TxView, error) {
 		return TxView{}, fmt.Errorf("app: lendo lançamento: %w", err)
 	}
 	v := view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.TransferAccountName, r.CategoryName, r.ParentCategoryName)
-	v.Status, v.AccountID, v.GroupTotalCents = r.Status, r.AccountID, r.GroupTotalCents
+	v.Status, v.AccountID, v.GroupTotalCents, v.Source = r.Status, r.AccountID, r.GroupTotalCents, Source(r.Source)
 	if r.InstallmentN != nil && r.InstallmentTotal != nil {
 		v.InstallmentN, v.InstallmentTotal = int(*r.InstallmentN), int(*r.InstallmentTotal)
 	}

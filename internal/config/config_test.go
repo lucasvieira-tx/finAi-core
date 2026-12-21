@@ -153,3 +153,27 @@ func TestAIInvalidBudgetAndTimeout(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestAITranscribe(t *testing.T) {
+	ai := map[string]string{
+		"OPENAI_API_KEY": "sk-x", "OPENAI_MODEL": "m", "OPENAI_PRICE_INPUT_PER_1M": "0.15", "OPENAI_PRICE_OUTPUT_PER_1M": "0.60",
+	}
+	with := func(extra map[string]string) map[string]string {
+		m := base(ai)
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	cfg, err := LoadFrom(with(nil))
+	if err != nil || cfg.OpenAITranscribeModel != "" {
+		t.Fatalf("sem áudio: %v %+v", err, cfg)
+	}
+	if _, err := LoadFrom(with(map[string]string{"OPENAI_TRANSCRIBE_MODEL": "t"})); err == nil || !strings.Contains(err.Error(), "OPENAI_PRICE_TRANSCRIBE_PER_MIN") {
+		t.Errorf("modelo sem preço: %v", err)
+	}
+	cfg, err = LoadFrom(with(map[string]string{"OPENAI_TRANSCRIBE_MODEL": " t ", "OPENAI_PRICE_TRANSCRIBE_PER_MIN": "0,006"}))
+	if err != nil || cfg.OpenAITranscribeModel != "t" || cfg.AITranscribeMicro != 6000 {
+		t.Errorf("com áudio: %v %+v", err, cfg)
+	}
+}

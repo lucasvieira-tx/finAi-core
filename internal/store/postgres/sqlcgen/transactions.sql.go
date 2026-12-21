@@ -269,7 +269,7 @@ func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, er
 
 const getTransactionView = `-- name: GetTransactionView :one
 SELECT
-    t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
+    t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.source, t.created_at,
     t.category_id, t.account_id, t.installment_group_id, t.installment_n, t.installment_total,
     COALESCE((SELECT SUM(g.amount_cents) FROM transactions g
               WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL), 0)::BIGINT AS group_total_cents,
@@ -292,6 +292,7 @@ type GetTransactionViewRow struct {
 	Description         string
 	OccurredAt          time.Time
 	Status              string
+	Source              string
 	CreatedAt           time.Time
 	CategoryID          *int64
 	AccountID           int64
@@ -315,6 +316,7 @@ func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransact
 		&i.Description,
 		&i.OccurredAt,
 		&i.Status,
+		&i.Source,
 		&i.CreatedAt,
 		&i.CategoryID,
 		&i.AccountID,
