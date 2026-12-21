@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+### Corrigido
+- Compose: a senha do banco vai em `PGPASSWORD`, fora da `DATABASE_URL`. Um `@`, `/` ou `%` no
+  `POSTGRES_PASSWORD` quebrava a conexão e mostrava parte da senha no log
+  ([0038](docs/changes/0038-senha-do-banco-fora-da-url.md))
 
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,

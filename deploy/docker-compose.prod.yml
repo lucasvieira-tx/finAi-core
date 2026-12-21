@@ -36,7 +36,10 @@ services:
     env_file: .env
     environment:
       APP_ENV: production
-      DATABASE_URL: postgres://${POSTGRES_USER:-finai}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-finai}?sslmode=disable
+      # a senha vai à parte (PGPASSWORD, lida pelo pgx): dentro da URL, um @, / ou % na senha
+      # quebraria o endereço (e um pedaço dela apareceria no erro)
+      DATABASE_URL: postgres://${POSTGRES_USER:-finai}@db:5432/${POSTGRES_DB:-finai}?sslmode=disable
+      PGPASSWORD: ${POSTGRES_PASSWORD}
     depends_on:
       db:
         condition: service_healthy

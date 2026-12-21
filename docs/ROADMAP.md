@@ -306,6 +306,7 @@ pessoa (ou IA) consegue operar, atualizar e restaurar seguindo um guia só.
 - ✅ `feat/f8-limites` ([0035](changes/0035-fase-8-limites.md))
 - ✅ `chore/f8-seguranca` ([0036](changes/0036-fase-8-seguranca.md))
 - ✅ `docs/f8-operacao` ([0037](changes/0037-fase-8-operacao.md))
+- 🟨 `fix/f8-senha-banco` ([0038](changes/0038-senha-do-banco-fora-da-url.md)): achado no teste local
 
 | Branch | Entrega |
 |---|---|

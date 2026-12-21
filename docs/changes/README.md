@@ -44,3 +44,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0035 | [Limites de mensagens e de IA por minuto](0035-fase-8-limites.md) | 8 | 1.0.0 | `feat/f8-limites` |
 | 0036 | [Revisão de segurança e endurecimento](0036-fase-8-seguranca.md) | 8 | 1.0.0 | `chore/f8-seguranca` |
 | 0037 | [Guia de operação e versão 1.0.0](0037-fase-8-operacao.md) | 8 | 1.0.0 | `docs/f8-operacao` |
+| 0038 | [Senha do banco fora da URL de conexão](0038-senha-do-banco-fora-da-url.md) | 8 | — | `fix/f8-senha-banco` |
