@@ -104,6 +104,9 @@ func (c *Client) CanReadImages() bool { return c.cfg.Enabled && c.cfg.VisionEnab
 // PurposeReadReceipt é a finalidade da leitura de comprovantes (foto).
 const PurposeReadReceipt = "read_receipt"
 
+// PurposeInsights é a finalidade dos insights do /relatorio.
+const PurposeInsights = "insights"
+
 // Image é uma imagem enviada junto com o texto do usuário.
 type Image struct {
 	Data []byte

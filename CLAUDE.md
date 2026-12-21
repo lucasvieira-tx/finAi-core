@@ -125,6 +125,13 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `UnderstandAudio` devolvem `Outcome{Tx | Question}`; `Interpret` recusa perguntas
   (`ErrNotATransaction`). A validação nunca falha: o que não vale vira `Question.Notes`. A
   resposta é do código (`answerReply` no bot), a IA não vê números
+- `internal/app/report.go` — `Ledger.Report(mês)` (ADR 0013 §5): totais vs. anterior, categorias com
+  anterior e média de 3 meses, 3 maiores gastos, 6 meses, faturas que fecharam. `app.Insights`
+  (finalidade `insights`) só manda agregados para a IA; nunca descrições, contas ou lançamentos.
+  `ParseMonth`/`Period.IsMonth` para comandos que exigem um mês
+- `internal/report` — gráficos PNG com `gonum/plot` (ADR 0014): `CategoryChart`, `MonthsChart`
+  (1200×750, 150 DPI; `ErrNoData` sem dados). Só recebe dados prontos: não acessa banco nem IA.
+  No bot, `/relatorio` e o botão `rel:aamm` (`telegram/report.go`) mandam o texto e os PNG
 - `internal/app/edit.go` — `Edit(id, following, Change{…})` e `DeleteConfirmed`: só confirmados;
   `following` = esta parcela e as próximas; data desloca mantendo a hora; categoria ensina regra.
   Botões do confirmado: `doneButtons(v)` (↩️ Desfazer + ✏️ Editar, prefixo `ed:`; + 📎 se houver comprovante)

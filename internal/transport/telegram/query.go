@@ -166,7 +166,11 @@ func (h *ledgerHandlers) summaryReply(d *Dispatcher, s app.Summary) Reply {
 			fmt.Fprintf(&b, "\n%d. %s — %s · %d%%", i+1, html.EscapeString(ct.Name), money.Format(ct.Cents), percent(ct.Cents, s.Total.Cents))
 		}
 	}
-	return Reply{Text: b.String(), Buttons: [][]Button{{{Text: "📋 Lançamentos", Data: "extrato:0:" + d.encodeFilter(f)}}}}
+	row := []Button{{Text: "📋 Lançamentos", Data: "extrato:0:" + d.encodeFilter(f)}}
+	if _, ok := d.callbacks["rel"]; ok && f.CategoryID == 0 && f.AccountID == 0 && f.Text == "" && f.Period.IsMonth(now, h.loc) {
+		row = append(row, Button{Text: "📊 Relatório", Data: reportData(f.Period, h.loc)})
+	}
+	return Reply{Text: b.String(), Buttons: [][]Button{row}}
 }
 
 // filterLine: "🏷️ Alimentação · 🏦 Nubank · 🔎 “uber”" (vazio sem filtros).

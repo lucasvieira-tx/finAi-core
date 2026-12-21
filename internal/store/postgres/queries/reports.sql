@@ -54,3 +54,26 @@ WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
   AND (sqlc.narg(text)::TEXT IS NULL OR translate(lower(t.description), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn') LIKE '%' || sqlc.narg(text)::TEXT || '%' ESCAPE '\')
 ORDER BY t.occurred_at DESC, t.id DESC
 LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
+
+-- name: SumByMonth :many
+-- Receitas e despesas por mês (no fuso tz) no intervalo, para o gráfico de evolução.
+SELECT (date_trunc('month', t.occurred_at AT TIME ZONE sqlc.arg(tz)::TEXT))::DATE AS month,
+       t.kind, COALESCE(SUM(t.amount_cents), 0)::BIGINT AS cents
+FROM transactions t
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
+  AND t.occurred_at >= sqlc.arg(period_from) AND t.occurred_at < sqlc.arg(period_to)
+  AND t.kind IN ('income', 'expense')
+GROUP BY 1, 2
+ORDER BY 1, 2;
+
+-- name: ListLargestExpenses :many
+-- Os maiores gastos do período (uma parcela conta pelo valor dela).
+SELECT t.id, t.amount_cents, t.description, t.occurred_at, c.name AS category_name, p.name AS parent_category_name
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
+  AND t.occurred_at >= sqlc.arg(period_from) AND t.occurred_at < sqlc.arg(period_to)
+  AND t.kind = 'expense'
+ORDER BY t.amount_cents DESC, t.occurred_at DESC
+LIMIT sqlc.arg(lim);

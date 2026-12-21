@@ -8,6 +8,8 @@ package sqlcgen
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const listFilteredViews = `-- name: ListFilteredViews :many
@@ -94,6 +96,105 @@ func (q *Queries) ListFilteredViews(ctx context.Context, arg ListFilteredViewsPa
 			&i.CategoryName,
 			&i.ParentCategoryName,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLargestExpenses = `-- name: ListLargestExpenses :many
+SELECT t.id, t.amount_cents, t.description, t.occurred_at, c.name AS category_name, p.name AS parent_category_name
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
+  AND t.occurred_at >= $1 AND t.occurred_at < $2
+  AND t.kind = 'expense'
+ORDER BY t.amount_cents DESC, t.occurred_at DESC
+LIMIT $3
+`
+
+type ListLargestExpensesParams struct {
+	PeriodFrom time.Time
+	PeriodTo   time.Time
+	Lim        int32
+}
+
+type ListLargestExpensesRow struct {
+	ID                 int64
+	AmountCents        int64
+	Description        string
+	OccurredAt         time.Time
+	CategoryName       *string
+	ParentCategoryName *string
+}
+
+// Os maiores gastos do período (uma parcela conta pelo valor dela).
+func (q *Queries) ListLargestExpenses(ctx context.Context, arg ListLargestExpensesParams) ([]ListLargestExpensesRow, error) {
+	rows, err := q.db.Query(ctx, listLargestExpenses, arg.PeriodFrom, arg.PeriodTo, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLargestExpensesRow{}
+	for rows.Next() {
+		var i ListLargestExpensesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AmountCents,
+			&i.Description,
+			&i.OccurredAt,
+			&i.CategoryName,
+			&i.ParentCategoryName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sumByMonth = `-- name: SumByMonth :many
+SELECT (date_trunc('month', t.occurred_at AT TIME ZONE $1::TEXT))::DATE AS month,
+       t.kind, COALESCE(SUM(t.amount_cents), 0)::BIGINT AS cents
+FROM transactions t
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
+  AND t.occurred_at >= $2 AND t.occurred_at < $3
+  AND t.kind IN ('income', 'expense')
+GROUP BY 1, 2
+ORDER BY 1, 2
+`
+
+type SumByMonthParams struct {
+	Tz         string
+	PeriodFrom time.Time
+	PeriodTo   time.Time
+}
+
+type SumByMonthRow struct {
+	Month pgtype.Date
+	Kind  string
+	Cents int64
+}
+
+// Receitas e despesas por mês (no fuso tz) no intervalo, para o gráfico de evolução.
+func (q *Queries) SumByMonth(ctx context.Context, arg SumByMonthParams) ([]SumByMonthRow, error) {
+	rows, err := q.db.Query(ctx, sumByMonth, arg.Tz, arg.PeriodFrom, arg.PeriodTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SumByMonthRow{}
+	for rows.Next() {
+		var i SumByMonthRow
+		if err := rows.Scan(&i.Month, &i.Kind, &i.Cents); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
