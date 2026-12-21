@@ -24,20 +24,27 @@ func TestSplitCommand(t *testing.T) {
 
 func TestParseUpdate(t *testing.T) {
 	msg := &models.Update{ID: 1, Message: &models.Message{
-		ID: 10, Text: "/saldo", From: &models.User{ID: 7}, Chat: models.Chat{ID: 99},
+		ID: 10, Text: "/saldo", From: &models.User{ID: 7}, Chat: models.Chat{ID: 99, Type: models.ChatTypePrivate},
 	}}
 	req, ok := parseUpdate(msg)
-	if !ok || req.UserID != 7 || req.ChatID != 99 || req.MessageID != 10 || req.Command != "saldo" || req.IsCallback() {
+	if !ok || req.UserID != 7 || req.ChatID != 99 || req.MessageID != 10 || req.Command != "saldo" || req.IsCallback() || req.Group {
 		t.Errorf("mensagem: %+v ok=%v", req, ok)
 	}
 
 	cb := &models.Update{ID: 2, CallbackQuery: &models.CallbackQuery{
 		ID: "cb1", Data: "extrato:2", From: models.User{ID: 7},
-		Message: models.MaybeInaccessibleMessage{Message: &models.Message{ID: 11, Chat: models.Chat{ID: 99}}},
+		Message: models.MaybeInaccessibleMessage{Message: &models.Message{ID: 11, Chat: models.Chat{ID: 99, Type: models.ChatTypePrivate}}},
 	}}
 	req, ok = parseUpdate(cb)
 	if !ok || !req.IsCallback() || req.CallbackData != "extrato:2" || req.ChatID != 99 || req.MessageID != 11 {
 		t.Errorf("callback: %+v ok=%v", req, ok)
+	}
+
+	group := &models.Update{ID: 6, Message: &models.Message{
+		ID: 12, Text: "/saldo", From: &models.User{ID: 7}, Chat: models.Chat{ID: -100, Type: models.ChatTypeSupergroup},
+	}}
+	if req, ok := parseUpdate(group); !ok || !req.Group {
+		t.Errorf("grupo: %+v ok=%v", req, ok)
 	}
 
 	ignored := []*models.Update{

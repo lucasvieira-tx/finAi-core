@@ -42,3 +42,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0033 | [Backup automático com cópia externa e ensaio](0033-fase-8-backup.md) | 8 | 1.0.0 | `feat/f8-backup` |
 | 0034 | [Observabilidade: /status, aviso de erro e batimento](0034-fase-8-observabilidade.md) | 8 | 1.0.0 | `feat/f8-observabilidade` |
 | 0035 | [Limites de mensagens e de IA por minuto](0035-fase-8-limites.md) | 8 | 1.0.0 | `feat/f8-limites` |
+| 0036 | [Revisão de segurança e endurecimento](0036-fase-8-seguranca.md) | 8 | 1.0.0 | `chore/f8-seguranca` |

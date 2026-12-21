@@ -154,6 +154,9 @@ O app lê `~/finai/backups/status.json` e `restore.json` e, às 07:00, avisa no 
 atrasou (mais de `BACKUP_MAX_AGE`), se a cópia externa ou o ensaio falharam. Sem problema, não manda
 nada.
 
+> Os dumps ficam com permissão `600` (dono root): só o container e o `sudo` leem. Para copiar um
+> para fora da VPS: `sudo cp ~/finai/backups/finai-AAAA-MM-DD.dump /tmp/ && sudo chown $USER /tmp/finai-*.dump`.
+
 ### Configurar a cópia externa (Cloudflare R2, recomendado)
 
 1. No painel da Cloudflare: **R2 → Create bucket** (ex.: `finai-backup`). O plano grátis cobre 10 GB.

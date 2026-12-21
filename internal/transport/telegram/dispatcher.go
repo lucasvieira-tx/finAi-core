@@ -143,6 +143,11 @@ func (d *Dispatcher) Dispatch(ctx context.Context, req Request) {
 		log.Warn("update de usuário não autorizado ignorado", "user_id", req.UserID)
 		return
 	}
+	if req.Group {
+		// o dono escreveu num grupo em que o bot está: nada é respondido lá
+		log.Warn("update fora do chat privado ignorado")
+		return
+	}
 
 	// Limite de mensagens: avisa uma vez por rajada e ignora o resto até a janela liberar.
 	// Botões sempre recebem o aviso (senão ficam "carregando" no app).

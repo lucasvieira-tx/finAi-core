@@ -28,7 +28,8 @@ BACKUP_REMOTE_MONTHLY="${BACKUP_REMOTE_MONTHLY:-12}"
 RESTORE_DB="finai_restore_test"
 STATUS="$BACKUP_DIR/status.json"
 RESTORE_STATUS="$BACKUP_DIR/restore.json"
-umask 022
+# dumps só para o dono (root do container); os status.json/restore.json ficam legíveis para o app
+umask 077
 # Sem arquivo de configuração: o remote vem das variáveis RCLONE_CONFIG_* do .env.
 export RCLONE_CONFIG="${RCLONE_CONFIG-}"
 
@@ -40,7 +41,7 @@ now_iso() { date '+%Y-%m-%dT%H:%M:%S%z'; }
 json_str() { printf '%s' "$1" | tr -d '\000-\037"\\' | cut -c1-300; }
 
 # write_json ARQUIVO CONTEÚDO: grava de uma vez (o app nunca lê um arquivo pela metade).
-write_json() { printf '%s\n' "$2" > "$1.tmp" && mv "$1.tmp" "$1"; }
+write_json() { printf '%s\n' "$2" > "$1.tmp" && chmod 644 "$1.tmp" && mv "$1.tmp" "$1"; }
 
 check_at() {
 	case "$BACKUP_AT" in

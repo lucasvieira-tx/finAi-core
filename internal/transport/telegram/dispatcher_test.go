@@ -223,3 +223,26 @@ func TestRateLimitMessages(t *testing.T) {
 		t.Errorf("nova rajada deveria avisar de novo: %+v", c.all())
 	}
 }
+
+func TestToastText(t *testing.T) {
+	if got := toastText("ok"); got != "ok" {
+		t.Errorf("curto: %q", got)
+	}
+	long := "Vou lembrar disso para \"" + strings.Repeat("ã", 200) + "\"."
+	got := toastText(long)
+	if n := len([]rune(got)); n != MaxToastLen || !strings.HasSuffix(got, "…") {
+		t.Errorf("longo: %d caracteres, %q", n, got[len(got)-10:])
+	}
+}
+
+func TestIgnoresGroupChats(t *testing.T) {
+	d, c, m := newTestDispatcher()
+	called := false
+	d.HandleCommand(Command{Name: "saldo", Handler: func(context.Context, *Ctx) error { called = true; return nil }})
+	req := msg(1, "/saldo")
+	req.Group = true // o dono, mas num grupo
+	d.Dispatch(t.Context(), req)
+	if called || len(c.all()) != 0 || len(m.seen) != 0 {
+		t.Errorf("mensagem em grupo foi atendida: called=%v out=%v", called, c.all())
+	}
+}

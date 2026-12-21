@@ -13,6 +13,9 @@ type Request struct {
 	UserID    int64
 	ChatID    int64
 	MessageID int // mensagem do usuário (ou a mensagem do bot, num callback)
+	// Group: o chat não é o privado com o bot (grupo, supergrupo). O bot só atende no privado:
+	// num grupo, as respostas (com dados financeiros) seriam vistas por todos.
+	Group bool
 
 	// Mensagem de texto
 	Text    string // texto completo
@@ -52,6 +55,7 @@ func parseUpdate(u *models.Update) (req Request, ok bool) {
 		}
 		req.UserID = m.From.ID
 		req.ChatID = m.Chat.ID
+		req.Group = m.Chat.Type != models.ChatTypePrivate
 		req.MessageID = m.ID
 		if req.Media != nil {
 			req.Caption = strings.TrimSpace(m.Caption)
@@ -72,6 +76,7 @@ func parseUpdate(u *models.Update) (req Request, ok bool) {
 		req.CallbackData = cq.Data
 		if msg := cq.Message.Message; msg != nil {
 			req.ChatID = msg.Chat.ID
+			req.Group = msg.Chat.Type != models.ChatTypePrivate
 			req.MessageID = msg.ID
 		} else {
 			// mensagem antiga/inacessível: responde no chat privado do usuário
