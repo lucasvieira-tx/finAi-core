@@ -6,7 +6,7 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 ### Adicionado
-- ADR 0016 (backup automático, observabilidade pelo bot e limites de uso), proposta, e plano da
+- ADR 0016 (backup automático, observabilidade pelo bot e limites de uso), aceita, e plano da
   Fase 8 ([0032](docs/changes/0032-fase-8-plano.md))
 
 ## [0.8.0] - 2026-12-21 — Fase 7: orçamentos e recorrências

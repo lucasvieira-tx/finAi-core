@@ -13,7 +13,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
-| 8 — Robustez → v1.0.0 | 🟨 (plano e ADR 0016 aguardando aprovação) | v1.0.0 |
+| 8 — Robustez → v1.0.0 | 🟨 | v1.0.0 |
 
 ---
 
@@ -300,7 +300,7 @@ Bot:  🗓️ Semana 15/12 a 21/12: despesas R$ 812,40 ▼ 12% · receitas R$ 0,
 **Objetivo:** dá para confiar os dados ao bot. Eles existem fora da VPS, criptografados; o dono
 fica sabendo quando algo quebra (inclusive quando o bot cai); um loop não queima a IA; e qualquer
 pessoa (ou IA) consegue operar, atualizar e restaurar seguindo um guia só.
-- 🟨 Plano e ADR 0016 (backup, observabilidade e limites) aguardando aprovação
+- ✅ Plano e ADR 0016 (backup, observabilidade e limites) aprovados em 2026-12-21
 
 | Branch | Entrega |
 |---|---|

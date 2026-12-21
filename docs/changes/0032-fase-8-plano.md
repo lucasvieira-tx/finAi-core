@@ -7,7 +7,8 @@
 - **ADRs relacionadas:** 0007, 0012, 0015, 0016
 
 ## O que mudou
-- ADR 0016 (backup automático, observabilidade pelo bot e limites de uso) como **Proposta**
+- ADR 0016 (backup automático, observabilidade pelo bot e limites de uso), aprovada pelo dono em
+  2026-12-21
 - Plano detalhado da Fase 8 no `docs/ROADMAP.md`
 - Fase 7 marcada como concluída (v0.8.0 publicada)
 
@@ -19,7 +20,7 @@ cobre o PRD RNF-01, RNF-04 e RNF-05 e responde à questão em aberto do PRD sobr
 externa do backup.
 
 ## Como testar
-Não há código. Revise a ADR 0016 e o plano.
+Não há código.
 
 ## Configuração
 Nenhuma ainda. A ADR propõe, no app, `BACKUP_STATUS_FILE`, `BACKUP_MAX_AGE`,
@@ -28,5 +29,5 @@ Nenhuma ainda. A ADR propõe, no app, `BACKUP_STATUS_FILE`, `BACKUP_MAX_AGE`,
 
 ## Impactos e limitações
 A implementação segue nos branches `feat/f8-*`, `chore/f8-seguranca` e `docs/f8-operacao`, um por
-escopo, e só começa com a ADR 0016 aceita. A cópia externa depende de o dono criar a conta no
+escopo, A cópia externa depende de o dono criar a conta no
 provedor escolhido.

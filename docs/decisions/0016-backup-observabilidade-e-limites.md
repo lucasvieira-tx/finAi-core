@@ -1,8 +1,8 @@
 # 0016 — Backup automático, observabilidade pelo próprio bot e limites de uso
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas, em 2026-12-21
 
 ## Contexto
 A Fase 8 fecha a v1.0.0. Hoje:
