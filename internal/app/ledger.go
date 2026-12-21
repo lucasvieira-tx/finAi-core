@@ -89,12 +89,22 @@ type LedgerStore interface {
 	TouchCategoryRule(ctx context.Context, id int64) error
 	CategoryStore
 	AccountStore
+	CreateInstallments(ctx context.Context, rows []sqlcgen.CreateInstallmentParams) ([]sqlcgen.Transaction, error)
+	CardPeriodTotal(ctx context.Context, arg sqlcgen.CardPeriodTotalParams) (int64, error)
 }
 
 // Ledger registra e consulta lançamentos.
 type Ledger struct {
 	store LedgerStore
 	now   func() time.Time
+	loc   *time.Location // fuso de "dia" e "mês" (faturas, parcelas); padrão UTC
+}
+
+// SetLocation define o fuso usado para dias e meses (APP_TIMEZONE).
+func (l *Ledger) SetLocation(loc *time.Location) {
+	if loc != nil {
+		l.loc = loc
+	}
 }
 
 // NewLedger cria o Ledger. now pode ser nil (usa time.Now).
@@ -102,7 +112,7 @@ func NewLedger(store LedgerStore, now func() time.Time) *Ledger {
 	if now == nil {
 		now = time.Now
 	}
-	return &Ledger{store: store, now: now}
+	return &Ledger{store: store, now: now, loc: time.UTC}
 }
 
 // TxView é um lançamento pronto para exibição.
@@ -119,7 +129,14 @@ type TxView struct {
 	Status         string // StatusPending ou StatusConfirmed (vazio nas listas do extrato)
 	AccountID      int64  // só no Get
 	ToAccount      string // destino, nas transferências
+
+	InstallmentN     int   // 0 se não é parcela
+	InstallmentTotal int   // 0 se não é parcela
+	GroupTotalCents  int64 // soma das parcelas (só no Get)
 }
+
+// Installment indica se é parcela de um parcelamento.
+func (t TxView) Installment() bool { return t.InstallmentTotal > 1 }
 
 // Pending indica se o lançamento aguarda confirmação.
 func (t TxView) Pending() bool { return t.Status == StatusPending }
@@ -152,7 +169,15 @@ type AddInput struct {
 	SuggestedAccount string    // conta citada no texto livre; não reconhecida = conta padrão
 	OccurredAt       time.Time // zero = agora
 	Pending          bool      // grava como pendente (aguarda ✅)
+
+	Installments int // 0 ou 1 = à vista; 2..MaxInstallments = parcelado (só despesa)
 }
+
+// MaxInstallments limita o número de parcelas.
+const MaxInstallments = 48
+
+// ErrInstallments: parcelamento inválido (receita ou fora de 2..MaxInstallments).
+var ErrInstallments = fmt.Errorf("parcelamento só para despesas, de 2 a %d vezes", MaxInstallments)
 
 // Add registra um lançamento na conta padrão. Categoria, nesta ordem: #tag digitada → regra
 // aprendida para a descrição → sugestão da IA → "Outros".
@@ -163,6 +188,9 @@ func (l *Ledger) Add(ctx context.Context, in AddInput) (TxView, error) {
 	}
 	if in.AmountCents <= 0 {
 		return TxView{}, errors.New("app: valor deve ser positivo")
+	}
+	if in.Installments > 1 && (in.Kind != KindExpense || in.Installments > MaxInstallments || in.AmountCents < int64(in.Installments)) {
+		return TxView{}, ErrInstallments
 	}
 
 	acc, err := l.accountFor(ctx, in.AccountRef, in.SuggestedAccount)
@@ -182,6 +210,9 @@ func (l *Ledger) Add(ctx context.Context, in AddInput) (TxView, error) {
 		status = StatusPending
 	}
 
+	if in.Installments > 1 {
+		return l.addInstallments(ctx, in, desc, at, acc.ID, catID, status)
+	}
 	tx, err := l.store.CreateTransaction(ctx, sqlcgen.CreateTransactionParams{
 		Kind:        string(in.Kind),
 		AmountCents: in.AmountCents,
@@ -208,7 +239,10 @@ func (l *Ledger) Get(ctx context.Context, id int64) (TxView, error) {
 		return TxView{}, fmt.Errorf("app: lendo lançamento: %w", err)
 	}
 	v := view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.TransferAccountName, r.CategoryName, r.ParentCategoryName)
-	v.Status, v.AccountID = r.Status, r.AccountID
+	v.Status, v.AccountID, v.GroupTotalCents = r.Status, r.AccountID, r.GroupTotalCents
+	if r.InstallmentN != nil && r.InstallmentTotal != nil {
+		v.InstallmentN, v.InstallmentTotal = int(*r.InstallmentN), int(*r.InstallmentTotal)
+	}
 	if r.CategoryID != nil {
 		v.CategoryID = *r.CategoryID
 	}
@@ -306,6 +340,9 @@ func (l *Ledger) Statement(ctx context.Context, page, size int) ([]TxView, bool,
 	out := make([]TxView, len(rows))
 	for i, r := range rows {
 		out[i] = view(r.ID, r.Kind, r.AmountCents, r.Description, r.OccurredAt, r.AccountName, r.TransferAccountName, r.CategoryName, r.ParentCategoryName)
+		if r.InstallmentN != nil && r.InstallmentTotal != nil {
+			out[i].InstallmentN, out[i].InstallmentTotal = int(*r.InstallmentN), int(*r.InstallmentTotal)
+		}
 	}
 	return out, more, nil
 }

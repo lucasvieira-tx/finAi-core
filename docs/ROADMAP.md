@@ -97,6 +97,7 @@ parcelas, e corrigir qualquer lançamento.
 - ✅ `feat/f4-respostas` ([0013](changes/0013-fase-4-respostas.md))
 - ✅ `feat/f4-categorias` ([0014](changes/0014-fase-4-categorias.md))
 - ✅ `feat/f4-contas` ([0015](changes/0015-fase-4-contas.md))
+- ✅ `feat/f4-cartao` ([0016](changes/0016-fase-4-cartao.md))
 
 | Branch | Entrega |
 |---|---|

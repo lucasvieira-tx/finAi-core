@@ -14,13 +14,15 @@ import (
 
 func TestParseAddArgs(t *testing.T) {
 	ok := map[string]addArgs{
-		"45,90 ifood #delivery":         {4590, "ifood", "delivery", ""},
-		"R$ 45,90 ifood jantar":         {4590, "ifood jantar", "", ""},
-		"1.234,56":                      {123456, "", "", ""},
-		"30 #appdetransporte uber casa": {3000, "uber casa", "appdetransporte", ""},
-		"10 pão # leite":                {1000, "pão leite", "", ""},
-		"10 pão @nubank #padaria":       {1000, "pão", "padaria", "nubank"},
-		"10 @ x":                        {1000, "@ x", "", ""},
+		"45,90 ifood #delivery":         {4590, "ifood", "delivery", "", 0},
+		"R$ 45,90 ifood jantar":         {4590, "ifood jantar", "", "", 0},
+		"1.234,56":                      {123456, "", "", "", 0},
+		"30 #appdetransporte uber casa": {3000, "uber casa", "appdetransporte", "", 0},
+		"10 pão # leite":                {1000, "pão leite", "", "", 0},
+		"10 pão @nubank #padaria":       {1000, "pão", "padaria", "nubank", 0},
+		"10 @ x":                        {1000, "@ x", "", "", 0},
+		"3000 tv 10X @nubank":           {300000, "tv", "", "nubank", 10},
+		"10 1x":                         {1000, "", "", "", 0},
 	}
 	for in, want := range ok {
 		got, err := parseAddArgs(in, usageExpense)
@@ -36,6 +38,7 @@ func TestParseAddArgs(t *testing.T) {
 		"999999999999": "grande demais",
 		"10 a #x #y":   "só uma #categoria",
 		"10 a @x @y":   "só uma @conta",
+		"10 a 2x 3x":   "só um parcelamento",
 		"<b>10</b> x":  "&lt;b&gt;", // entrada do usuário é escapada
 	}
 	for in, want := range bad {
@@ -108,6 +111,7 @@ func newLedgerBot(t *testing.T) *ledgerBot {
 	d.SetClient(c)
 	d.SetInputs(s.Queries, nil)
 	l := app.NewLedger(s, clock)
+	l.SetLocation(loc)
 	f := &fakeAI{}
 	RegisterLedger(d, l, loc, nil)
 	RegisterFreeText(d, l, app.NewFreeText(l, f, loc, nil), loc, nil)

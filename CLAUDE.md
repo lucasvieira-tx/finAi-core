@@ -104,6 +104,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 - `internal/app/accounts.go` — contas: `@nome` único (tag do nome), `ResolveAccount` (tag exata ou
   começo único), `Transfer` (kind `transfer`, sem categoria), padrão trocada em transação
   (`postgres.Store.SetDefaultAccount`), cartão exige dias de fechamento/vencimento
+- `internal/app/cards.go` — parcelas (`installment_group_id`; centavos da sobra na 1ª; updates de
+  confirmar/cancelar/excluir agem no grupo), `Account.BillFor` (fechamento inclusivo), `Bills`,
+  `PayBill` (transferência). Parcelas futuras ficam fora do extrato/saldo até a data
 - `internal/app/freetext.go` — `FreeText.Interpret`: prompt + schema + validação de cada campo da
   IA → `Ledger.Add` com `Pending: true`. Categoria: `#tag` digitada → regra aprendida → sugestão da
   IA → Outros. Pendentes saem do saldo/extrato/`/desfazer`; `Confirm`/`Cancel`/`SetCategory`

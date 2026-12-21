@@ -8,11 +8,13 @@ package sqlcgen
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const cancelPendingTransaction = `-- name: CancelPendingTransaction :execrows
 UPDATE transactions SET deleted_at = now(), updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
+WHERE status = 'pending' AND deleted_at IS NULL AND (transactions.id = $1 OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = $1))
 `
 
 func (q *Queries) CancelPendingTransaction(ctx context.Context, id int64) (int64, error) {
@@ -23,17 +25,102 @@ func (q *Queries) CancelPendingTransaction(ctx context.Context, id int64) (int64
 	return result.RowsAffected(), nil
 }
 
-const confirmTransaction = `-- name: ConfirmTransaction :execrows
-UPDATE transactions SET status = 'confirmed', updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
+const cardPeriodTotal = `-- name: CardPeriodTotal :one
+SELECT COALESCE(SUM(CASE WHEN kind = 'expense' THEN amount_cents
+                         WHEN kind = 'income'  THEN -amount_cents
+                         ELSE 0 END), 0)::BIGINT AS total_cents
+FROM transactions
+WHERE account_id = $1 AND deleted_at IS NULL AND status = 'confirmed'
+  AND occurred_at >= $2 AND occurred_at < $3
 `
 
+type CardPeriodTotalParams struct {
+	AccountID int64
+	FromAt    time.Time
+	ToAt      time.Time
+}
+
+// Total de uma fatura: despesas menos receitas (estornos) do cartão no período [de, até).
+func (q *Queries) CardPeriodTotal(ctx context.Context, arg CardPeriodTotalParams) (int64, error) {
+	row := q.db.QueryRow(ctx, cardPeriodTotal, arg.AccountID, arg.FromAt, arg.ToAt)
+	var total_cents int64
+	err := row.Scan(&total_cents)
+	return total_cents, err
+}
+
+const confirmTransaction = `-- name: ConfirmTransaction :execrows
+
+UPDATE transactions SET status = 'confirmed', updated_at = now()
+WHERE status = 'pending' AND deleted_at IS NULL AND (transactions.id = $1 OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = $1))
+`
+
+// As operações em pendentes valem para o lançamento e todo o parcelamento dele.
 func (q *Queries) ConfirmTransaction(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, confirmTransaction, id)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const createInstallment = `-- name: CreateInstallment :one
+INSERT INTO transactions (
+    kind, amount_cents, description, occurred_at, account_id, category_id,
+    status, source, installment_group_id, installment_n, installment_total
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+)
+RETURNING id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at
+`
+
+type CreateInstallmentParams struct {
+	Kind               string
+	AmountCents        int64
+	Description        string
+	OccurredAt         time.Time
+	AccountID          int64
+	CategoryID         *int64
+	Status             string
+	Source             string
+	InstallmentGroupID *uuid.UUID
+	InstallmentN       *int16
+	InstallmentTotal   *int16
+}
+
+func (q *Queries) CreateInstallment(ctx context.Context, arg CreateInstallmentParams) (Transaction, error) {
+	row := q.db.QueryRow(ctx, createInstallment,
+		arg.Kind,
+		arg.AmountCents,
+		arg.Description,
+		arg.OccurredAt,
+		arg.AccountID,
+		arg.CategoryID,
+		arg.Status,
+		arg.Source,
+		arg.InstallmentGroupID,
+		arg.InstallmentN,
+		arg.InstallmentTotal,
+	)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.AmountCents,
+		&i.Description,
+		&i.OccurredAt,
+		&i.AccountID,
+		&i.CategoryID,
+		&i.TransferAccountID,
+		&i.Status,
+		&i.Source,
+		&i.InstallmentGroupID,
+		&i.InstallmentN,
+		&i.InstallmentTotal,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
 }
 
 const createTransaction = `-- name: CreateTransaction :one
@@ -139,7 +226,9 @@ func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, er
 const getTransactionView = `-- name: GetTransactionView :one
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
-    t.category_id, t.account_id,
+    t.category_id, t.account_id, t.installment_group_id, t.installment_n, t.installment_total,
+    COALESCE((SELECT SUM(g.amount_cents) FROM transactions g
+              WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL), 0)::BIGINT AS group_total_cents,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -162,6 +251,10 @@ type GetTransactionViewRow struct {
 	CreatedAt           time.Time
 	CategoryID          *int64
 	AccountID           int64
+	InstallmentGroupID  *uuid.UUID
+	InstallmentN        *int16
+	InstallmentTotal    *int16
+	GroupTotalCents     int64
 	AccountName         string
 	TransferAccountName *string
 	CategoryName        *string
@@ -181,6 +274,10 @@ func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransact
 		&i.CreatedAt,
 		&i.CategoryID,
 		&i.AccountID,
+		&i.InstallmentGroupID,
+		&i.InstallmentN,
+		&i.InstallmentTotal,
+		&i.GroupTotalCents,
 		&i.AccountName,
 		&i.TransferAccountName,
 		&i.CategoryName,
@@ -192,6 +289,7 @@ func (q *Queries) GetTransactionView(ctx context.Context, id int64) (GetTransact
 const listTransactionViews = `-- name: ListTransactionViews :many
 SELECT
     t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.status, t.created_at,
+    t.installment_n, t.installment_total,
     a.name AS account_name,
     ta.name AS transfer_account_name,
     c.name AS category_name,
@@ -201,7 +299,7 @@ JOIN accounts a ON a.id = t.account_id
 LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN categories p ON p.id = c.parent_id
-WHERE t.deleted_at IS NULL AND t.status = 'confirmed'
+WHERE t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at <= now()
 ORDER BY t.occurred_at DESC, t.id DESC
 LIMIT $1 OFFSET $2
 `
@@ -219,6 +317,8 @@ type ListTransactionViewsRow struct {
 	OccurredAt          time.Time
 	Status              string
 	CreatedAt           time.Time
+	InstallmentN        *int16
+	InstallmentTotal    *int16
 	AccountName         string
 	TransferAccountName *string
 	CategoryName        *string
@@ -226,6 +326,7 @@ type ListTransactionViewsRow struct {
 }
 
 // Extrato: lançamentos confirmados mais recentes primeiro, com nomes de conta e categoria.
+// Parcelas futuras ficam de fora até a data delas (aparecem no /fatura).
 func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionViewsParams) ([]ListTransactionViewsRow, error) {
 	rows, err := q.db.Query(ctx, listTransactionViews, arg.Limit, arg.Offset)
 	if err != nil {
@@ -243,6 +344,8 @@ func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionV
 			&i.OccurredAt,
 			&i.Status,
 			&i.CreatedAt,
+			&i.InstallmentN,
+			&i.InstallmentTotal,
 			&i.AccountName,
 			&i.TransferAccountName,
 			&i.CategoryName,
@@ -259,17 +362,17 @@ func (q *Queries) ListTransactionViews(ctx context.Context, arg ListTransactionV
 }
 
 const setPendingTransactionAccount = `-- name: SetPendingTransactionAccount :execrows
-UPDATE transactions SET account_id = $2, updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL AND kind <> 'transfer'
+UPDATE transactions SET account_id = $1, updated_at = now()
+WHERE status = 'pending' AND deleted_at IS NULL AND kind <> 'transfer' AND (transactions.id = $2 OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = $2))
 `
 
 type SetPendingTransactionAccountParams struct {
-	ID        int64
 	AccountID int64
+	ID        int64
 }
 
 func (q *Queries) SetPendingTransactionAccount(ctx context.Context, arg SetPendingTransactionAccountParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setPendingTransactionAccount, arg.ID, arg.AccountID)
+	result, err := q.db.Exec(ctx, setPendingTransactionAccount, arg.AccountID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -277,17 +380,17 @@ func (q *Queries) SetPendingTransactionAccount(ctx context.Context, arg SetPendi
 }
 
 const setPendingTransactionCategory = `-- name: SetPendingTransactionCategory :execrows
-UPDATE transactions SET category_id = $2, updated_at = now()
-WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
+UPDATE transactions SET category_id = $1, updated_at = now()
+WHERE status = 'pending' AND deleted_at IS NULL AND (transactions.id = $2 OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = $2))
 `
 
 type SetPendingTransactionCategoryParams struct {
-	ID         int64
 	CategoryID *int64
+	ID         int64
 }
 
 func (q *Queries) SetPendingTransactionCategory(ctx context.Context, arg SetPendingTransactionCategoryParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setPendingTransactionCategory, arg.ID, arg.CategoryID)
+	result, err := q.db.Exec(ctx, setPendingTransactionCategory, arg.CategoryID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -296,9 +399,10 @@ func (q *Queries) SetPendingTransactionCategory(ctx context.Context, arg SetPend
 
 const softDeleteTransaction = `-- name: SoftDeleteTransaction :execrows
 UPDATE transactions SET deleted_at = now(), updated_at = now()
-WHERE id = $1 AND deleted_at IS NULL
+WHERE deleted_at IS NULL AND (transactions.id = $1 OR transactions.installment_group_id = (SELECT x.installment_group_id FROM transactions x WHERE x.id = $1))
 `
 
+// Exclui o lançamento e, se for parcela, todo o parcelamento.
 func (q *Queries) SoftDeleteTransaction(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, softDeleteTransaction, id)
 	if err != nil {

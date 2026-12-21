@@ -48,27 +48,31 @@ func NewFreeText(l *Ledger, client StructuredAI, loc *time.Location, now func() 
 
 // extraction é a resposta da IA. Todos os campos são texto ou enum: nada de número em float.
 type extraction struct {
-	IsTransaction bool   `json:"is_transaction"`
-	Kind          string `json:"kind"`
-	Amount        string `json:"amount"`
-	Date          string `json:"date"`
-	Description   string `json:"description"`
-	CategoryTag   string `json:"category_tag"`
-	Account       string `json:"account"`
+	IsTransaction  bool   `json:"is_transaction"`
+	Kind           string `json:"kind"`
+	Amount         string `json:"amount"`
+	Date           string `json:"date"`
+	Description    string `json:"description"`
+	CategoryTag    string `json:"category_tag"`
+	Account        string `json:"account"`
+	Installments   int    `json:"installments"`
+	PerInstallment bool   `json:"amount_per_installment"`
 }
 
 var extractionSchema = map[string]any{
 	"type":                 "object",
 	"additionalProperties": false,
-	"required":             []string{"is_transaction", "kind", "amount", "date", "description", "category_tag", "account"},
+	"required":             []string{"is_transaction", "kind", "amount", "date", "description", "category_tag", "account", "installments", "amount_per_installment"},
 	"properties": map[string]any{
-		"is_transaction": map[string]any{"type": "boolean"},
-		"kind":           map[string]any{"type": "string", "enum": []string{"expense", "income"}},
-		"amount":         map[string]any{"type": "string", "description": "valor como escrito, ex.: 45,90; vazio se não houver"},
-		"date":           map[string]any{"type": "string", "description": "AAAA-MM-DD"},
-		"description":    map[string]any{"type": "string"},
-		"category_tag":   map[string]any{"type": "string"},
-		"account":        map[string]any{"type": "string"},
+		"is_transaction":         map[string]any{"type": "boolean"},
+		"kind":                   map[string]any{"type": "string", "enum": []string{"expense", "income"}},
+		"amount":                 map[string]any{"type": "string", "description": "valor como escrito, ex.: 45,90; vazio se não houver"},
+		"date":                   map[string]any{"type": "string", "description": "AAAA-MM-DD"},
+		"description":            map[string]any{"type": "string"},
+		"category_tag":           map[string]any{"type": "string"},
+		"account":                map[string]any{"type": "string"},
+		"installments":           map[string]any{"type": "integer"},
+		"amount_per_installment": map[string]any{"type": "boolean"},
 	},
 }
 
@@ -120,6 +124,23 @@ func (f *FreeText) validate(ex extraction) (AddInput, error) {
 		return AddInput{}, ErrMissingAmount
 	}
 
+	n := 1
+	if ex.Installments > 1 {
+		n = ex.Installments
+		if n > MaxInstallments {
+			return AddInput{}, ErrInstallments
+		}
+		if kind != KindExpense {
+			n = 1 // receita parcelada não existe aqui: fica à vista e o cartão mostra
+		}
+		if ex.PerInstallment && n > 1 {
+			if cents > money.MaxCents/int64(n) {
+				return AddInput{}, ErrMissingAmount
+			}
+			cents *= int64(n) // a multiplicação é do código, não da IA
+		}
+	}
+
 	desc := []rune(strings.Join(strings.Fields(ex.Description), " "))
 	if len(desc) > MaxDescriptionLen {
 		desc = desc[:MaxDescriptionLen]
@@ -134,6 +155,7 @@ func (f *FreeText) validate(ex extraction) (AddInput, error) {
 		Source:           SourceText,
 		OccurredAt:       f.occurredAt(ex.Date),
 		Pending:          true,
+		Installments:     n,
 	}, nil
 }
 
@@ -169,6 +191,8 @@ Campos:
 - date: AAAA-MM-DD. Resolva "hoje", "ontem", "anteontem", dias da semana (o mais recente no passado) e "dia 15" (no passado). Sem data na mensagem: hoje.
 - description: curta (até 60 caracteres): o estabelecimento ou o que foi comprado, sem valor e sem data. Ex.: "ifood", "uber", "mercado", "freela do site".
 - category_tag: a tag de uma categoria da lista do mesmo tipo (kind). Prefira a subcategoria mais específica. Se nenhuma servir: "outros".
+- installments: número de parcelas se a mensagem falar em parcelamento ("em 10x", "10 vezes", "parcelei em 3"); senão 1.
+- amount_per_installment: true só se o valor escrito for o de cada parcela ("10x de 300"); false se for o total ("3000 em 10x") ou à vista.
 - account: a tag da conta da lista de contas, só se a mensagem citar a conta ou o cartão ("no nubank", "no crédito do inter"). Se não citar: vazio.
 `, weekdaysPT[now.Weekday()], now.Format("2006-01-02"))
 

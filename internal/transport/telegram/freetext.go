@@ -98,7 +98,7 @@ func (h *freeTextHandlers) pendingReply(ctx context.Context, v app.TxView) (Repl
 		row = append(row, Button{Text: "🏦 Conta", Data: cbData(actAcc, id)})
 	}
 	row = append(row, Button{Text: "❌ Cancelar", Data: cbData(actNo, id)})
-	return Reply{Text: "📝 <b>Confirma este lançamento?</b>\n" + h.card(v), Buttons: grid2(row)}, nil
+	return Reply{Text: "📝 <b>Confirma este lançamento?</b>\n" + h.card(v) + h.billHint(ctx, v), Buttons: grid2(row)}, nil
 }
 
 func (h *freeTextHandlers) editPending(ctx context.Context, c *Ctx, v app.TxView) error {
@@ -191,7 +191,7 @@ func (h *freeTextHandlers) confirm(ctx context.Context, c *Ctx, id int64) error 
 		title = "Receita registrada"
 	}
 	if err := c.Edit(ctx, Reply{
-		Text:    fmt.Sprintf("✅ <b>%s</b>\n%s", title, h.card(v)),
+		Text:    fmt.Sprintf("✅ <b>%s</b>\n%s%s", title, h.card(v), h.billHint(ctx, v)),
 		Buttons: [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + strconv.FormatInt(v.ID, 10)}}},
 	}); err != nil {
 		return err

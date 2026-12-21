@@ -116,6 +116,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 	}
 
 	ledger := app.NewLedger(store, nil)
+	ledger.SetLocation(cfg.Location)
 	telegram.RegisterLedger(dispatcher, ledger, cfg.Location, nil)
 	telegram.RegisterFreeText(dispatcher, ledger, app.NewFreeText(ledger, aiClient, cfg.Location, nil), cfg.Location, nil)
 	telegram.RegisterUsage(dispatcher, aiClient)
