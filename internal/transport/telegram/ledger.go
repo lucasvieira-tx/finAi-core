@@ -44,6 +44,8 @@ type Ledger interface {
 	SetPendingAccount(ctx context.Context, id, accountID int64) (app.TxView, error)
 	Bills(ctx context.Context, accountID int64) (app.CardBills, error)
 	PayBill(ctx context.Context, cardID, fromID, cents int64) (app.TxView, error)
+	Edit(ctx context.Context, id int64, following bool, ch app.Change) (app.TxView, error)
+	DeleteConfirmed(ctx context.Context, id int64, following bool) error
 }
 
 // StatementPageSize é quantos lançamentos o /extrato mostra por página.
@@ -76,6 +78,7 @@ func RegisterLedger(d *Dispatcher, l Ledger, loc *time.Location, now func() time
 	registerCategories(d, l)
 	registerAccounts(d, l, h)
 	registerCards(d, l, h)
+	registerEdit(d, h)
 
 	d.HandleCallback("extrato", h.statementPage)
 	d.HandleCallback("desfazer", h.undo)
@@ -175,7 +178,7 @@ func (h *ledgerHandlers) add(kind app.Kind, usage string) HandlerFunc {
 		}
 		return c.Reply(ctx, Reply{
 			Text:    fmt.Sprintf("✅ <b>%s</b>\n%s%s", title, h.card(v), h.billHint(ctx, v)),
-			Buttons: [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + strconv.FormatInt(v.ID, 10)}}},
+			Buttons: doneButtons(v.ID),
 		})
 	}
 }
@@ -267,12 +270,18 @@ func (h *ledgerHandlers) statementPage(ctx context.Context, c *Ctx) error {
 }
 
 func (h *ledgerHandlers) statementReply(ctx context.Context, page int) (Reply, error) {
+	r, _, err := h.statementView(ctx, page)
+	return r, err
+}
+
+// statementView monta a página do extrato (linhas numeradas) e devolve os lançamentos dela.
+func (h *ledgerHandlers) statementView(ctx context.Context, page int) (Reply, []app.TxView, error) {
 	txs, more, err := h.l.Statement(ctx, page, StatementPageSize)
 	if err != nil {
-		return Reply{}, err
+		return Reply{}, nil, err
 	}
 	if len(txs) == 0 && page == 0 {
-		return Reply{Text: "Nenhum lançamento ainda. Use /gasto ou /receita."}, nil
+		return Reply{Text: "Nenhum lançamento ainda. Use /gasto ou /receita."}, nil, nil
 	}
 
 	var b strings.Builder
@@ -280,8 +289,8 @@ func (h *ledgerHandlers) statementReply(ctx context.Context, page int) (Reply, e
 	if len(txs) == 0 {
 		b.WriteString("Não há lançamentos mais antigos.")
 	}
-	for _, t := range txs {
-		fmt.Fprintf(&b, "<code>%s</code> %s %s · %s", h.shortDate(t.OccurredAt), emoji(t.Kind),
+	for i, t := range txs {
+		fmt.Fprintf(&b, "%d. <code>%s</code> %s %s · %s", i+1, h.shortDate(t.OccurredAt), emoji(t.Kind),
 			money.Format(t.AmountCents), html.EscapeString(t.CategoryLabel()))
 		if t.Installment() {
 			fmt.Fprintf(&b, " (%d/%d)", t.InstallmentN, t.InstallmentTotal)
@@ -303,7 +312,10 @@ func (h *ledgerHandlers) statementReply(ctx context.Context, page int) (Reply, e
 	if len(row) > 0 {
 		r.Buttons = [][]Button{row}
 	}
-	return r, nil
+	if len(txs) > 0 {
+		r.Buttons = append(r.Buttons, []Button{{Text: "✏️ Editar ou excluir", Data: edData(edPick, strconv.Itoa(page))}})
+	}
+	return r, txs, nil
 }
 
 // ---- /desfazer ----

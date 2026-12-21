@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+
+## [0.5.0] - 2026-12-21 — Fase 4: categorias, contas e edição
+Migration nova `00005` (`pending_inputs`). Rollback para 0.4.0 é seguro: a tabela nova fica sem
+uso (perguntas abertas são descartadas).
+
 ### Adicionado
 - ADRs 0009 (entradas por resposta) e 0010 (contas, cartão, faturas e parcelas), aceitas, e
   plano da Fase 4 ([0012](docs/changes/0012-fase-4-plano.md))
@@ -18,6 +23,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Compras parceladas (`/gasto 3000 tv 10x @nubank` e pelo texto livre), `/fatura` (fechada,
   aberta, próxima, a pagar) e `/pagar` (transferência para o cartão)
   ([0016](docs/changes/0016-fase-4-cartao.md))
+- ✏️ Editar em todo lançamento confirmado: valor, descrição, data, categoria, conta e excluir;
+  em parcelas, "só esta" ou "esta e as próximas" ([0017](docs/changes/0017-fase-4-edicao.md))
+- `/extrato` com linhas numeradas e o botão ✏️ Editar ou excluir
 
 ### Alterado
 - `/saldo` mostra os cartões separados, com o valor a pagar; o total soma só as contas

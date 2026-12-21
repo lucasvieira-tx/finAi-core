@@ -47,6 +47,7 @@ func Userf(format string, args ...any) error { return &UserError{Msg: fmt.Sprint
 
 // Mensagens padrão.
 const (
+	MsgStaleButton    = "Este botão não está mais disponível."
 	MsgInternalError  = "⚠️ Algo deu errado do meu lado. Tente de novo em instantes."
 	MsgUnknownCommand = "Não conheço esse comando. Veja /ajuda."
 	MsgFreeText       = "Por enquanto eu só entendo comandos (veja /ajuda). Entender texto livre, áudio e foto vem nas próximas versões. 🙂"

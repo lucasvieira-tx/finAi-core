@@ -22,3 +22,5 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0013 | [Perguntas do bot respondidas por mensagem](0013-fase-4-respostas.md) | 4 | 0.5.0 | `feat/f4-respostas` |
 | 0014 | [Categorias pelo bot](0014-fase-4-categorias.md) | 4 | 0.5.0 | `feat/f4-categorias` |
 | 0015 | [Contas, cartões, @conta e transferências](0015-fase-4-contas.md) | 4 | 0.5.0 | `feat/f4-contas` |
+| 0016 | [Fatura do cartão, pagamento e parcelamento](0016-fase-4-cartao.md) | 4 | 0.5.0 | `feat/f4-cartao` |
+| 0017 | [Editar e excluir lançamentos](0017-fase-4-edicao.md) | 4 | 0.5.0 | `feat/f4-edicao` |

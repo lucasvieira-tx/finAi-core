@@ -17,6 +17,8 @@ Não há dashboard web. Roda em Docker numa VPS.
 - Fase 2 concluída (v0.3.0): bot com /gasto, /receita, /saldo, /extrato, /desfazer, /categorias; deploy via GHCR (`deploy/README.md`).
 - Fase 3 (v0.4.0): IA no texto livre → lançamento pendente + cartão de confirmação; seletor de
   categoria; regras aprendidas (`category_rules`); `/uso` com custo e teto mensal da IA.
+- Fase 4 (v0.5.0): perguntas por resposta (ADR 0009), `/categorias` e `/contas` com botões,
+  `@conta`, `/transferir`, cartão com `/fatura`/`/pagar` e parcelas (ADR 0010), ✏️ Editar.
 
 ## Onde está cada coisa
 
@@ -107,6 +109,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 - `internal/app/cards.go` — parcelas (`installment_group_id`; centavos da sobra na 1ª; updates de
   confirmar/cancelar/excluir agem no grupo), `Account.BillFor` (fechamento inclusivo), `Bills`,
   `PayBill` (transferência). Parcelas futuras ficam fora do extrato/saldo até a data
+- `internal/app/edit.go` — `Edit(id, following, Change{…})` e `DeleteConfirmed`: só confirmados;
+  `following` = esta parcela e as próximas; data desloca mantendo a hora; categoria ensina regra.
+  Botões do confirmado: `doneButtons(id)` (↩️ Desfazer + ✏️ Editar, prefixo `ed:`)
 - `internal/app/freetext.go` — `FreeText.Interpret`: prompt + schema + validação de cada campo da
   IA → `Ledger.Add` com `Pending: true`. Categoria: `#tag` digitada → regra aprendida → sugestão da
   IA → Outros. Pendentes saem do saldo/extrato/`/desfazer`; `Confirm`/`Cancel`/`SetCategory`

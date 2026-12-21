@@ -192,7 +192,7 @@ func (h *freeTextHandlers) confirm(ctx context.Context, c *Ctx, id int64) error 
 	}
 	if err := c.Edit(ctx, Reply{
 		Text:    fmt.Sprintf("✅ <b>%s</b>\n%s%s", title, h.card(v), h.billHint(ctx, v)),
-		Buttons: [][]Button{{{Text: "↩️ Desfazer", Data: "desfazer:" + strconv.FormatInt(v.ID, 10)}}},
+		Buttons: doneButtons(v.ID),
 	}); err != nil {
 		return err
 	}
@@ -223,25 +223,10 @@ func (h *freeTextHandlers) pickRoot(ctx context.Context, c *Ctx, id int64) error
 	if err != nil {
 		return err
 	}
-	hasChildren := map[int64]bool{}
-	for _, cat := range cats {
-		if cat.ParentID != 0 {
-			hasChildren[cat.ParentID] = true
-		}
-	}
 	ids := strconv.FormatInt(id, 10)
-	var btns []Button
-	for _, cat := range cats {
-		if cat.ParentID != 0 {
-			continue
-		}
-		cid := strconv.FormatInt(cat.ID, 10)
-		if hasChildren[cat.ID] {
-			btns = append(btns, Button{Text: cat.Name + " ›", Data: cbData(actRoot, ids, cid)})
-		} else {
-			btns = append(btns, Button{Text: mark(cat.ID == v.CategoryID) + cat.Name, Data: cbData(actSet, ids, cid)})
-		}
-	}
+	btns := categoryRootButtons(cats, v.CategoryID,
+		func(cid int64) string { return cbData(actRoot, ids, strconv.FormatInt(cid, 10)) },
+		func(cid int64) string { return cbData(actSet, ids, strconv.FormatInt(cid, 10)) })
 	rows := grid2(btns)
 	rows = append(rows, []Button{{Text: "◀️ Voltar", Data: cbData(actBack, ids)}})
 	return c.Edit(ctx, Reply{Text: "🏷️ <b>Escolha a categoria</b>\n" + h.card(v), Buttons: rows})
@@ -258,17 +243,8 @@ func (h *freeTextHandlers) pickChild(ctx context.Context, c *Ctx, id, rootID int
 		return err
 	}
 	ids := strconv.FormatInt(id, 10)
-	var btns []Button
-	rootName := ""
-	for _, cat := range cats {
-		switch {
-		case cat.ID == rootID && cat.ParentID == 0:
-			rootName = cat.Name
-			btns = append([]Button{{Text: mark(cat.ID == v.CategoryID) + cat.Name + " (geral)", Data: cbData(actSet, ids, strconv.FormatInt(cat.ID, 10))}}, btns...)
-		case cat.ParentID == rootID:
-			btns = append(btns, Button{Text: mark(cat.ID == v.CategoryID) + cat.Name, Data: cbData(actSet, ids, strconv.FormatInt(cat.ID, 10))})
-		}
-	}
+	btns, rootName := categoryChildButtons(cats, v.CategoryID, rootID,
+		func(cid int64) string { return cbData(actSet, ids, strconv.FormatInt(cid, 10)) })
 	if rootName == "" {
 		return Userf("Essa categoria não está mais disponível.")
 	}
@@ -331,4 +307,40 @@ func grid2(btns []Button) [][]Button {
 		rows = append(rows, btns[i:min(i+2, len(btns))])
 	}
 	return rows
+}
+
+// categoryRootButtons: uma raiz com subcategorias abre (open); sem, escolhe (set). ✓ na atual.
+func categoryRootButtons(cats []app.CategoryInfo, current int64, open, set func(int64) string) []Button {
+	hasChildren := map[int64]bool{}
+	for _, cat := range cats {
+		if cat.ParentID != 0 {
+			hasChildren[cat.ParentID] = true
+		}
+	}
+	var btns []Button
+	for _, cat := range cats {
+		if cat.ParentID != 0 {
+			continue
+		}
+		if hasChildren[cat.ID] {
+			btns = append(btns, Button{Text: cat.Name + " ›", Data: open(cat.ID)})
+		} else {
+			btns = append(btns, Button{Text: mark(cat.ID == current) + cat.Name, Data: set(cat.ID)})
+		}
+	}
+	return btns
+}
+
+// categoryChildButtons: a raiz (como "geral") e as subcategorias dela. name == "" se a raiz sumiu.
+func categoryChildButtons(cats []app.CategoryInfo, current, root int64, set func(int64) string) (btns []Button, name string) {
+	for _, cat := range cats {
+		switch {
+		case cat.ID == root && cat.ParentID == 0:
+			name = cat.Name
+			btns = append([]Button{{Text: mark(cat.ID == current) + cat.Name + " (geral)", Data: set(cat.ID)}}, btns...)
+		case cat.ParentID == root:
+			btns = append(btns, Button{Text: mark(cat.ID == current) + cat.Name, Data: set(cat.ID)})
+		}
+	}
+	return btns, name
 }

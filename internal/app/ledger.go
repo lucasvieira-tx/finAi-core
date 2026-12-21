@@ -91,6 +91,8 @@ type LedgerStore interface {
 	AccountStore
 	CreateInstallments(ctx context.Context, rows []sqlcgen.CreateInstallmentParams) ([]sqlcgen.Transaction, error)
 	CardPeriodTotal(ctx context.Context, arg sqlcgen.CardPeriodTotalParams) (int64, error)
+	EditConfirmedTransactions(ctx context.Context, arg sqlcgen.EditConfirmedTransactionsParams) (int64, error)
+	SoftDeleteConfirmedTransactions(ctx context.Context, arg sqlcgen.SoftDeleteConfirmedTransactionsParams) (int64, error)
 }
 
 // Ledger registra e consulta lançamentos.

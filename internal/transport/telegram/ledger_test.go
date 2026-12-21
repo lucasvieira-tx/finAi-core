@@ -237,7 +237,7 @@ func TestStatementPaging(t *testing.T) {
 	if strings.Contains(p1.Reply.Text, "item03") {
 		t.Error("página 1 não deveria ter item03")
 	}
-	if len(p1.Reply.Buttons) != 1 || len(p1.Reply.Buttons[0]) != 1 || p1.Reply.Buttons[0][0].Data != "extrato:1" {
+	if len(p1.Reply.Buttons) != 2 || len(p1.Reply.Buttons[0]) != 1 || p1.Reply.Buttons[0][0].Data != "extrato:1" || p1.Reply.Buttons[1][0].Data != "ed:pick:0" {
 		t.Fatalf("botões da página 1: %+v", p1.Reply.Buttons)
 	}
 
@@ -246,7 +246,7 @@ func TestStatementPaging(t *testing.T) {
 		t.Fatalf("paginação deveria editar a mensagem: %+v", out)
 	}
 	mustContain(t, out[0].Reply.Text, "página 2", "item03", "item01")
-	if btns := out[0].Reply.Buttons; len(btns) != 1 || len(btns[0]) != 1 || btns[0][0].Data != "extrato:0" {
+	if btns := out[0].Reply.Buttons; len(btns) != 2 || len(btns[0]) != 1 || btns[0][0].Data != "extrato:0" || btns[1][0].Data != "ed:pick:1" {
 		t.Errorf("botões da página 2: %+v", btns)
 	}
 

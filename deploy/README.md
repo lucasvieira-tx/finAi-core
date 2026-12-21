@@ -62,7 +62,7 @@ docker login ghcr.io -u lucasvieira-tx   # cole o token como senha
 
 ```bash
 mkdir -p ~/finai && cd ~/finai
-V=v0.4.0   # a versão que você vai rodar
+V=v0.5.0   # a versão que você vai rodar
 curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/docker-compose.prod.yml
 curl -fsSL  https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/.env.example -o .env
 chmod 600 .env
@@ -99,8 +99,8 @@ No Telegram, mande `/start` e depois `/gasto 1 teste` e `/desfazer`.
 
 ```bash
 cd ~/finai
-sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.5.0/' .env
-curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.5.0/deploy/docker-compose.prod.yml
+sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.6.0/' .env
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.6.0/deploy/docker-compose.prod.yml
 docker compose pull app && docker compose up -d
 docker compose logs --tail 50 app   # as migrations novas rodam sozinhas na subida
 ```

@@ -9,7 +9,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 1 — Fundação | ✅ | v0.2.0 |
 | 2 — Bot Telegram + deploy | ✅ (imagem publicada; deploy na VPS com o dono) | v0.3.0 |
 | 3 — IA no texto | ✅ (imagem publicada; primeira chamada real na VPS com o dono) | v0.4.0 |
-| 4 — Categorias, contas, edição | 🟨 | v0.5.0 |
+| 4 — Categorias, contas, edição | 🟨 (código pronto; PRs, tag e uso real com o dono) | v0.5.0 |
 | 5 — Áudio e foto | ⬜ | v0.6.0 |
 | 6 — Consultas e relatórios | ⬜ | v0.7.0 |
 | 7 — Orçamentos e recorrências | ⬜ | v0.8.0 |
@@ -98,15 +98,16 @@ parcelas, e corrigir qualquer lançamento.
 - ✅ `feat/f4-categorias` ([0014](changes/0014-fase-4-categorias.md))
 - ✅ `feat/f4-contas` ([0015](changes/0015-fase-4-contas.md))
 - ✅ `feat/f4-cartao` ([0016](changes/0016-fase-4-cartao.md))
+- ✅ `feat/f4-edicao` ([0017](changes/0017-fase-4-edicao.md))
 
 | Branch | Entrega |
 |---|---|
-| `docs/f4-plano` | ADRs 0009 e 0010, este plano, Fase 3 marcada como concluída |
-| `feat/f4-respostas` | Tabela `pending_inputs` e roteamento de respostas à pergunta do bot (ADR 0009) |
-| `feat/f4-categorias` | `/categorias` com botões: ➕ nova, ➕ subcategoria, ✏️ renomear, 🗄️ arquivar (com confirmação; "Outros" não sai). `/categoria nova Pets` em uma linha. Arquivada some das sugestões, do seletor e da IA; o histórico fica |
-| `feat/f4-contas` | `/contas`: listar, criar (tipo por botão, nome por resposta, saldo inicial), cartão com fechamento/vencimento, definir padrão, arquivar. `@conta` no `/gasto`/`/receita`; conta pelo texto livre (IA recebe os nomes); botão 🏦 Conta no cartão pendente. `/transferir 500 nubank carteira`. `/saldo` com cartões separados |
-| `feat/f4-cartao` | `/fatura [cartão]`: fatura aberta, próxima e vencimento. `/pagar [cartão]` (transferência com o valor da fatura fechada). Parcelamento: "tv 3000 em 10x no nubank" e `/gasto 3000 tv 10x @nubank` → cartão mostra "10x de R$ 300,00"; confirmar/cancelar/desfazer agem no grupo |
-| `feat/f4-edicao` | Botões ✏️ Editar e 🗑️ Excluir no lançamento confirmado e em `/extrato` (escolha numerada). Editar: valor, descrição, data (por resposta), categoria e conta (por botões). Parcelas: "só esta ou esta e as próximas". `VERSION` 0.5.0 |
+| `docs/f4-plano` ✅ | ADRs 0009 e 0010, este plano, Fase 3 marcada como concluída |
+| `feat/f4-respostas` ✅ | Tabela `pending_inputs` e roteamento de respostas à pergunta do bot (ADR 0009) |
+| `feat/f4-categorias` ✅ | `/categorias` com botões: ➕ nova, ➕ subcategoria, ✏️ renomear, 🗄️ arquivar (com confirmação; "Outros" não sai). `/categoria nova Pets` em uma linha. Arquivada some das sugestões, do seletor e da IA; o histórico fica |
+| `feat/f4-contas` ✅ | `/contas`: listar, criar (tipo por botão, nome por resposta, saldo inicial), cartão com fechamento/vencimento, definir padrão, arquivar. `@conta` no `/gasto`/`/receita`; conta pelo texto livre (IA recebe os nomes); botão 🏦 Conta no cartão pendente. `/transferir 500 nubank carteira`. `/saldo` com cartões separados |
+| `feat/f4-cartao` ✅ | `/fatura [cartão]`: fatura aberta, próxima e vencimento. `/pagar [cartão]` (transferência com o valor da fatura fechada). Parcelamento: "tv 3000 em 10x no nubank" e `/gasto 3000 tv 10x @nubank` → cartão mostra "10x de R$ 300,00"; confirmar/cancelar/desfazer agem no grupo |
+| `feat/f4-edicao` ✅ | Botões ✏️ Editar e 🗑️ Excluir no lançamento confirmado e em `/extrato` (escolha numerada). Editar: valor, descrição, data (por resposta), categoria e conta (por botões). Parcelas: "só esta ou esta e as próximas". `VERSION` 0.5.0 |
 
 **Como vai ficar:**
 ```
