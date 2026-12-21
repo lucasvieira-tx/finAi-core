@@ -63,6 +63,19 @@ func (q *Queries) ConfirmTransaction(ctx context.Context, id int64) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const countPending = `-- name: CountPending :one
+SELECT COUNT(DISTINCT COALESCE(installment_group_id::TEXT, id::TEXT))::BIGINT
+FROM transactions WHERE status = 'pending' AND deleted_at IS NULL
+`
+
+// Lançamentos esperando confirmação (um parcelamento conta uma vez).
+func (q *Queries) CountPending(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPending)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createInstallment = `-- name: CreateInstallment :one
 INSERT INTO transactions (
     kind, amount_cents, description, occurred_at, account_id, category_id,

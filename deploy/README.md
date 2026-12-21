@@ -99,8 +99,8 @@ No Telegram, mande `/start` e depois `/gasto 1 teste` e `/desfazer`.
 
 ```bash
 cd ~/finai
-sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.8.0/' .env
-curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.8.0/deploy/docker-compose.prod.yml
+sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.9.0/' .env
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.9.0/deploy/docker-compose.prod.yml
 docker compose pull app && docker compose up -d
 docker compose logs --tail 50 app   # as migrations novas rodam sozinhas na subida
 ```

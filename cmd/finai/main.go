@@ -159,6 +159,20 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 			Name: "recurrences", Unclaimed: true, Due: scheduler.Daily(cfg.RecurringAt, cfg.Location),
 			Run: telegram.RecurringJob(dispatcher, ledger, cfg.Location, nil),
 		})
+		if cfg.WeeklySummaryEnabled {
+			// domingo no horário, até segunda às 12h
+			sched.Add(scheduler.Job{
+				Name: "weekly_summary", Due: scheduler.Weekly(time.Sunday, cfg.WeeklySummaryAt, untilNext(cfg.WeeklySummaryAt, 12), cfg.Location),
+				Run: telegram.WeeklySummaryJob(dispatcher, ledger, cfg.Location, nil),
+			})
+		}
+		if cfg.MonthlySummaryEnabled {
+			// dia 1 no horário, até o fim do dia 3
+			sched.Add(scheduler.Job{
+				Name: "monthly_summary", Due: scheduler.Monthly(cfg.MonthlySummaryAt, untilNext(cfg.MonthlySummaryAt, 48), cfg.Location),
+				Run: telegram.MonthlySummaryJob(dispatcher, ledger, ledger, aiClient),
+			})
+		}
 	} else {
 		log.Info("agendador desligado (SCHEDULER_ENABLED=false)")
 	}
@@ -180,6 +194,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, store *post
 
 	log.Info("encerrado")
 	return nil
+}
+
+// untilNext é a janela de at até h horas depois da meia-noite do dia seguinte (mínimo 1h).
+func untilNext(at scheduler.Clock, h int) time.Duration {
+	w := time.Duration(24+h)*time.Hour - time.Duration(at.Hour)*time.Hour - time.Duration(at.Minute)*time.Minute
+	return max(w, time.Hour)
 }
 
 // purgeAttachments apaga os bytes dos comprovantes de lançamentos excluídos há mais de 30 dias

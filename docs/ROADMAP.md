@@ -12,7 +12,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 4 — Categorias, contas, edição | ✅ (imagem publicada; uso real na VPS com o dono) | v0.5.0 |
 | 5 — Áudio e foto | ✅ (imagem publicada; uso real na VPS com o dono) | v0.6.0 |
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
-| 7 — Orçamentos e recorrências | 🟨 | v0.8.0 |
+| 7 — Orçamentos e recorrências | 🟨 (código pronto; PRs, tag e uso real com o dono) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | ⬜ | v1.0.0 |
 
 ---
@@ -245,6 +245,7 @@ lembra das contas fixas no dia e manda o resumo da semana e do mês.
 - ✅ `feat/f7-agendador` ([0028](changes/0028-fase-7-agendador.md))
 - ✅ `feat/f7-orcamentos` ([0029](changes/0029-fase-7-orcamentos.md))
 - ✅ `feat/f7-recorrencias` ([0030](changes/0030-fase-7-recorrencias.md))
+- ✅ `feat/f7-resumos` ([0031](changes/0031-fase-7-resumos.md))
 
 | Branch | Entrega |
 |---|---|

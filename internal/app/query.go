@@ -20,6 +20,7 @@ var ErrQueryText = fmt.Errorf("texto de busca com mais de %d caracteres", MaxQue
 // QueryStore são as consultas da Fase 6 (ADR 0013).
 type QueryStore interface {
 	SumFiltered(ctx context.Context, arg sqlcgen.SumFilteredParams) (sqlcgen.SumFilteredRow, error)
+	CountPending(ctx context.Context) (int64, error)
 	SumFilteredByCategory(ctx context.Context, arg sqlcgen.SumFilteredByCategoryParams) ([]sqlcgen.SumFilteredByCategoryRow, error)
 	ListFilteredViews(ctx context.Context, arg sqlcgen.ListFilteredViewsParams) ([]sqlcgen.ListFilteredViewsRow, error)
 	ListExportRows(ctx context.Context, arg sqlcgen.ListExportRowsParams) ([]sqlcgen.ListExportRowsRow, error)

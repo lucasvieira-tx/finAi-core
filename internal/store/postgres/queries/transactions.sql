@@ -138,3 +138,8 @@ WHERE t.deleted_at IS NULL AND t.kind = sqlc.arg(kind)
         WHERE g.installment_group_id = t.installment_group_id AND g.deleted_at IS NULL) = sqlc.arg(amount_cents)))
 ORDER BY t.id DESC
 LIMIT 10;
+
+-- name: CountPending :one
+-- Lançamentos esperando confirmação (um parcelamento conta uma vez).
+SELECT COUNT(DISTINCT COALESCE(installment_group_id::TEXT, id::TEXT))::BIGINT
+FROM transactions WHERE status = 'pending' AND deleted_at IS NULL;

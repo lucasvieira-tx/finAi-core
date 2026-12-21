@@ -37,3 +37,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0028 | [Agendador próprio](0028-fase-7-agendador.md) | 7 | 0.8.0 | `feat/f7-agendador` |
 | 0029 | [Orçamentos por categoria com alertas](0029-fase-7-orcamentos.md) | 7 | 0.8.0 | `feat/f7-orcamentos` |
 | 0030 | [Recorrências: contas fixas para confirmar no dia](0030-fase-7-recorrencias.md) | 7 | 0.8.0 | `feat/f7-recorrencias` |
+| 0031 | [Resumos da semana e do mês, versão 0.8.0](0031-fase-7-resumos.md) | 7 | 0.8.0 | `feat/f7-resumos` |

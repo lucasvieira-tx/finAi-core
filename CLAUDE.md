@@ -23,6 +23,9 @@ Não há dashboard web. Roda em Docker numa VPS.
   a foto em `attachments` (ADRs 0011 e 0012), 📎 Comprovante, aviso de repetido, `/uso` por finalidade.
 - Fase 6 (v0.7.0): períodos e filtros em `/gastos`, `/receitas`, `/extrato`; perguntas no texto
   livre e na voz (ADR 0013); `/relatorio` com gráficos e insights; `/exportar` CSV/PDF (ADR 0014).
+- Fase 7 (v0.8.0): agendador próprio com `job_runs` (ADR 0015); `/orcamento` e alertas de 80/100%;
+  `/recorrente` (pendente "Foi pago?" no dia); resumo semanal (sem IA) e mensal (`/relatorio` +
+  fechamento dos orçamentos).
 
 ## Onde está cada coisa
 
@@ -178,6 +181,11 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   `job_runs` antes de rodar (uma vez por período, sobrevive a reinício). `Unclaimed` para jobs que
   guardam o próprio estado. Mensagem sem pergunta: `d.Notify(ctx, Reply)` / `d.NotifyPhoto`
   (sempre para o dono). Montado no `main.go`; `SCHEDULER_ENABLED=false` não registra jobs
+  Jobs: `purge_attachments`, `recurrences`, `weekly_summary`, `monthly_summary`
+- `internal/app/summary.go` — `WeekSummary` (semana que fecha no último domingo; sem IA) e
+  `CloseBudgets(mês)`. No bot (`summaries.go`), `WeeklySummaryJob` e `MonthlySummaryJob`; o
+  mensal reusa o envio do `/relatorio` por um `outbox` (`*Ctx` ou `notifyBox`). Botão
+  `extnovo:` = extrato filtrado numa mensagem nova
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

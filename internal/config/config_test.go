@@ -47,6 +47,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.RecurringAt.String() != "08:00" {
 		t.Errorf("RecurringAt = %s, quer 08:00", cfg.RecurringAt)
 	}
+	if !cfg.WeeklySummaryEnabled || cfg.WeeklySummaryAt.String() != "20:00" || !cfg.MonthlySummaryEnabled || cfg.MonthlySummaryAt.String() != "09:00" {
+		t.Errorf("resumos: %+v", cfg)
+	}
 	if lvl, _ := cfg.SlogLevel(); lvl != slog.LevelInfo {
 		t.Errorf("SlogLevel = %v, quer info", lvl)
 	}
