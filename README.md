@@ -4,8 +4,9 @@ Assistente financeiro pessoal no **Telegram**. Mande "gastei 45 no ifood", um á
 comprovante: a IA entende, sugere a categoria e você confirma com um toque. Saldo, orçamentos,
 recorrências e relatórios (gráficos, CSV, PDF), tudo pelo chat.
 
-> 🚧 **Status:** Fase 1 (fundação) concluída: app Go + PostgreSQL + Docker + CI. O bot chega na
-> Fase 2. Veja o [roadmap](docs/ROADMAP.md).
+> 🚧 **Status:** v0.3.0. O bot registra e consulta lançamentos por comando (`/gasto`,
+> `/receita`, `/saldo`, `/extrato`, `/desfazer`, `/categorias`). A IA chega na Fase 3.
+> Veja o [roadmap](docs/ROADMAP.md).
 
 ## Como vai funcionar
 
@@ -43,3 +44,5 @@ curl localhost:8080/healthz
 ```
 
 Desenvolvimento: `make help` lista todos os comandos (`make test`, `make lint`, `make run`…).
+
+**Produção (VPS):** siga o [guia de deploy](deploy/README.md).

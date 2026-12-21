@@ -1,0 +1,162 @@
+# Deploy na VPS
+
+Guia para rodar o finAi em produção numa VPS com Docker (ADRs 0006 e 0007).
+O bot usa **long polling**: a VPS não precisa de domínio, HTTPS nem portas abertas.
+
+```
+VPS
+└── ~/finai/
+    ├── docker-compose.prod.yml   (deste repositório)
+    └── .env                      (seus segredos, chmod 600)
+         │
+         ├── app  ← ghcr.io/lucasvieira-tx/finai-core:<versão>  → api.telegram.org (saída)
+         └── db   ← postgres:17-alpine, volume "pgdata"
+```
+
+## 1. Requisitos
+
+- VPS com **Ubuntu 22.04/24.04 ou Debian 12**, **≥ 1 GB de RAM**, x86_64 ou ARM64
+- Acesso SSH com um usuário com `sudo`
+
+## 2. Preparar a VPS (uma vez)
+
+```bash
+sudo apt update && sudo apt upgrade -y
+curl -fsSL https://get.docker.com | sudo sh        # instalador oficial do Docker
+sudo usermod -aG docker $USER                      # rode docker sem sudo (saia e entre no SSH)
+sudo ufw allow OpenSSH && sudo ufw --force enable  # firewall: só SSH entra
+```
+
+> Nada mais precisa ser liberado no firewall: o app só *sai* para o Telegram, e o `/healthz`
+> escuta apenas em `127.0.0.1`.
+
+## 3. Criar o bot (uma vez)
+
+1. No Telegram, abra o **@BotFather** → `/newbot` → escolha nome e usuário.
+2. Ele devolve um **token** (`123456:ABC...`). Guarde: ele vai **só** no `.env` da VPS.
+3. Recomendado: crie um **segundo bot** só para desenvolvimento local. Dois processos usando o
+   mesmo token entram em conflito (limitação do long polling).
+
+## 4. Publicar a imagem (a cada versão)
+
+A imagem é publicada pelo GitHub Actions quando uma tag `vX.Y.Z` é criada (workflow
+`Release`). A tag precisa bater com o arquivo `VERSION`, senão o workflow falha de propósito.
+
+**Na primeira publicação**, deixe o pacote público (o repositório já é público, e assim a VPS
+não precisa de token):
+GitHub → seu perfil → **Packages** → `finai-core` → **Package settings** → **Change
+visibility** → **Public**.
+
+<details>
+<summary>Prefere manter a imagem privada?</summary>
+
+Crie um token *classic* em GitHub → Settings → Developer settings → Personal access tokens,
+com **apenas** o escopo `read:packages`, e na VPS:
+
+```bash
+docker login ghcr.io -u lucasvieira-tx   # cole o token como senha
+```
+</details>
+
+## 5. Configurar e subir
+
+```bash
+mkdir -p ~/finai && cd ~/finai
+V=v0.3.0   # a versão que você vai rodar
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/docker-compose.prod.yml
+curl -fsSL  https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/.env.example -o .env
+chmod 600 .env
+openssl rand -base64 32 | tr -d '/+=' | cut -c1-32   # use como POSTGRES_PASSWORD
+nano .env   # preencha TELEGRAM_BOT_TOKEN e POSTGRES_PASSWORD; confira FINAI_VERSION
+```
+
+**Descobrindo o seu `TELEGRAM_ALLOWED_USER_ID`:** coloque `1` por enquanto, suba o app, mande
+`/start` para o bot e procure o seu ID no log:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml logs app | grep "não autorizado"
+#   ... "msg":"update de usuário não autorizado ignorado","user_id":123456789
+nano .env   # troque o 1 pelo seu user_id
+docker compose -f docker-compose.prod.yml up -d   # recria o app com o valor novo
+```
+
+**Conferindo:**
+
+```bash
+docker compose -f docker-compose.prod.yml ps                 # app e db "healthy"
+curl -s 127.0.0.1:8080/healthz                               # {"status":"ok",...,"checks":{"database":"ok"}}
+docker compose -f docker-compose.prod.yml logs -f app        # Ctrl+C para sair
+```
+
+No Telegram, mande `/start` e depois `/gasto 1 teste` e `/desfazer`.
+
+> Dica: para não repetir `-f docker-compose.prod.yml`, rode `export COMPOSE_FILE=docker-compose.prod.yml`
+> (ou coloque no `~/.bashrc`). Os comandos abaixo assumem isso.
+
+## 6. Atualizar para uma nova versão
+
+```bash
+cd ~/finai
+sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=0.4.0/' .env
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v0.4.0/deploy/docker-compose.prod.yml
+docker compose pull app && docker compose up -d
+docker compose logs --tail 50 app   # as migrations novas rodam sozinhas na subida
+```
+
+**Rollback:** volte o `FINAI_VERSION` anterior e rode `docker compose up -d`.
+⚠️ Se a versão nova tinha migrations, a versão antiga pode não entender o schema novo. Veja o
+`CHANGELOG.md`: as versões que trazem migration avisam isso. Na dúvida, faça backup antes de
+atualizar (abaixo).
+
+## 7. Backup manual (até a Fase 8 automatizar)
+
+```bash
+cd ~/finai && mkdir -p backups
+docker compose exec -T db pg_dump -U finai -d finai --clean --if-exists | gzip > backups/finai-$(date +%F).sql.gz
+```
+
+Restaurar (⚠️ substitui os dados atuais):
+
+```bash
+docker compose stop app
+gunzip -c backups/finai-AAAA-MM-DD.sql.gz | docker compose exec -T db psql -U finai -d finai
+docker compose start app
+```
+
+Guarde uma cópia **fora** da VPS (ex.: `scp` para o seu computador).
+
+## 8. Comandos úteis
+
+| Para… | Comando |
+|---|---|
+| Ver logs | `docker compose logs -f app` |
+| Reiniciar o app | `docker compose restart app` |
+| Parar tudo (mantém os dados) | `docker compose down` |
+| Estado das migrations | `docker compose exec app /finai migrate status` |
+| Versão rodando | `docker compose exec app /finai version` |
+
+> **Nunca** rode `docker compose down -v`: o `-v` apaga o volume do banco.
+
+## 9. Problemas comuns
+
+| Sintoma | Causa e solução |
+|---|---|
+| Log: `Conflict: terminated by other getUpdates request` | Há outro processo usando o mesmo token (ex.: `make run` no seu computador). Pare o outro ou use um bot de desenvolvimento |
+| Log: `não foi possível conectar o bot (token inválido…)` | `TELEGRAM_BOT_TOKEN` errado no `.env`, ou a VPS sem acesso a `api.telegram.org` |
+| O bot não responde e o log mostra "não autorizado" | `TELEGRAM_ALLOWED_USER_ID` errado (passo 5) |
+| `pull access denied` / `denied` no `docker compose pull` | Pacote ainda privado: deixe público (passo 4) ou faça `docker login ghcr.io` |
+| `/healthz` com `"database":"fail"` | Banco fora do ar: `docker compose logs db` |
+| `required variable ... is missing a value` | Faltou uma variável no `.env` |
+
+## Plano B: compilar na própria VPS
+
+Sem usar o GHCR (mais lento; a VPS precisa de ~1 GB de RAM livre para compilar):
+
+```bash
+git clone https://github.com/lucasvieira-tx/finAi-core.git && cd finAi-core
+git checkout v0.3.0
+docker build --build-arg VERSION=0.3.0 -t ghcr.io/lucasvieira-tx/finai-core:0.3.0 .
+cd deploy && cp .env.example .env && chmod 600 .env   # preencha
+docker compose -f docker-compose.prod.yml up -d
+```

@@ -1,0 +1,44 @@
+# Produção na VPS (ADR 0007). Uso, dentro desta pasta:
+#   docker compose -f docker-compose.prod.yml up -d
+# Guia completo: deploy/README.md
+name: finai
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-finai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-finai}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # sem "ports": o banco só é acessível pela rede interna do compose
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  app:
+    image: "ghcr.io/lucasvieira-tx/finai-core:${FINAI_VERSION:?defina FINAI_VERSION no .env, ex. 0.3.0}"
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-finai}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-finai}?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080" # /healthz só para a própria VPS; long polling não precisa de porta aberta
+    mem_limit: 256m
+    logging: *logging
+
+volumes:
+  pgdata:

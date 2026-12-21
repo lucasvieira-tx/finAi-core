@@ -14,3 +14,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0005 | [Plano da Fase 2 e ajustes de fluxo](0005-fase-2-plano.md) | 2 | 0.3.0 | `docs/f2-plano` |
 | 0006 | [Bot do Telegram: conexão, whitelist e idempotência](0006-fase-2-telegram-bot.md) | 2 | 0.3.0 | `feat/f2-telegram-bot` |
 | 0007 | [Comandos de lançamento](0007-fase-2-comandos-lancamento.md) | 2 | 0.3.0 | `feat/f2-comandos-lancamento` |
+| 0008 | [Deploy na VPS: GHCR, compose de produção e guia](0008-fase-2-deploy-vps.md) | 2 | 0.3.0 | `chore/f2-deploy-vps` |
