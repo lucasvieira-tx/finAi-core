@@ -16,8 +16,8 @@
 | Scheduler | `github.com/robfig/cron/v3` | Simples e estável |
 | Logs | `log/slog` (stdlib) | Logs em JSON sem dependência |
 | Config | `github.com/caarlos0/env/v11` | Env → struct, com validação |
-| Gráficos | `github.com/wcharczuk/go-chart/v2` ou `gonum/plot` | PNG para enviar no chat (decidir na Fase 6) |
-| PDF | a decidir na Fase 6 | — |
+| Gráficos | `gonum.org/v1/plot` | PNG para enviar no chat (decidido na ADR 0014) |
+| PDF | `codeberg.org/go-pdf/fpdf` | exportação em PDF (decidido na ADR 0014) |
 | Testes | `testing` + `testcontainers-go` (Postgres real) | Testes de integração confiáveis |
 
 ## Consequências

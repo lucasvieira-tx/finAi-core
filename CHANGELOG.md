@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · Versiona
 Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
+### Adicionado
+- ADRs 0013 (consultas, perguntas em linguagem natural, relatórios e exportação) e 0014 (gráficos
+  e PDF), aceitas, e plano da Fase 6 ([0022](docs/changes/0022-fase-6-plano.md))
 
 ## [0.6.0] - 2026-12-21 — Fase 5: áudio e foto
 Migration nova `00006` (`attachments`). Rollback para 0.5.0 é seguro: a tabela nova fica sem uso
