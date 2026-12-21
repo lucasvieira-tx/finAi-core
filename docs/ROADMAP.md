@@ -5,8 +5,8 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 
 | Fase | Status | Versão |
 |---|---|---|
-| 0 — Documentação e decisões | 🟨 (aguardando aprovação das decisões) | v0.1.0 |
-| 1 — Fundação | ⏸️ | v0.2.0 |
+| 0 — Documentação e decisões | ✅ | v0.1.0 |
+| 1 — Fundação | ⏸️ (plano aguardando aprovação) | v0.2.0 |
 | 2 — Bot Telegram + deploy | ⬜ | v0.3.0 |
 | 3 — IA no texto | ⬜ | v0.4.0 |
 | 4 — Categorias, contas, edição | ⬜ | v0.5.0 |
@@ -20,7 +20,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 ## Fase 0 — Documentação e decisões
 **Objetivo:** ter o contexto completo do projeto escrito, para qualquer pessoa ou IA continuar.
 - PRD, roadmap, arquitetura proposta, ADRs, fluxo de trabalho, CLAUDE.md/AGENTS.md
-- **Aprovação necessária:** ADRs 0002–0005 (stack)
+- ✅ ADRs 0002–0005 aprovadas em 2026-12-21
 
 ## Fase 1 — Fundação
 **Objetivo:** projeto Go compilando, com banco, migrations e Docker, sem funcionalidade de negócio.

@@ -1,7 +1,7 @@
 # PRD — finAi-core
 
 > **Status:** Rascunho v1 · **Última atualização:** 2026-12-21 · **Dono:** João Lucas
-> Itens marcados com **[PROPOSTA]** ainda aguardam aprovação (ver `docs/decisions/`).
+> Decisões técnicas aprovadas: ver `docs/decisions/`.
 
 ---
 
@@ -148,7 +148,7 @@ fica registrado.
 | RNF-08 | **Privacidade:** dados financeiros não são logados por completo. Prompts enviam só o necessário |
 | RNF-09 | **Idempotência:** updates do Telegram reprocessados não geram lançamento duplicado |
 
-## 8. Modelo de dados (alto nível) [PROPOSTA]
+## 8. Modelo de dados (alto nível)
 
 ```
 accounts        (id, name, type, initial_balance_cents, closing_day, due_day, archived_at)
@@ -165,7 +165,7 @@ ai_calls        (id, purpose, model, input_tokens, output_tokens, cost_usd, late
 processed_updates (update_id PK, processed_at)                   -- idempotência
 ```
 
-## 9. Arquitetura (resumo) [PROPOSTA]
+## 9. Arquitetura (resumo)
 
 ```
 Telegram ──webhook──▶ [Go app] ──▶ handlers ──▶ services ──▶ repository ──▶ PostgreSQL

@@ -1,8 +1,8 @@
 # 0005 — Go 1.24+ e monólito modular
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 O `go.mod` atual declara Go 1.18 (2022). Recursos importantes (roteador novo do `net/http`,

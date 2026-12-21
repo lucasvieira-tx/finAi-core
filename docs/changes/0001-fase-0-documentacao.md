@@ -33,11 +33,11 @@ e o `cmd/app/main.go` vazio (o entrypoint será criado em `cmd/finai/` na Fase 1
 reescrito.
 
 ## Como testar
-Não há código. Revise os documentos, em especial o PRD e as ADRs 0002–0005.
+Não há código. Revise os documentos, em especial o PRD e as ADRs.
 
 ## Configuração
 Nenhuma.
 
 ## Impactos e limitações
-- O `go.mod` continua em Go 1.18 até a aprovação da ADR 0005 (atualizado na Fase 1).
-- Arquitetura e modelo de dados estão como **Proposta**.
+- O `go.mod` continua em Go 1.18 até a Fase 1, quando será atualizado (ADR 0005).
+- ADRs 0002–0005 aprovadas pelo dono em 2026-12-21; arquitetura e modelo de dados passam a valer.

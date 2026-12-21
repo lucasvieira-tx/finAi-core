@@ -1,8 +1,8 @@
 # 0003 — Remover Gin e Airflow/Temporal
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 Sem dashboard, não há API REST pública: o único endpoint HTTP é o webhook do Telegram mais o

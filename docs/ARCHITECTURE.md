@@ -1,6 +1,6 @@
 # Arquitetura
 
-> **Status:** [PROPOSTA], depende da aprovação dos ADRs 0002–0005.
+> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21).
 
 ## Visão geral
 

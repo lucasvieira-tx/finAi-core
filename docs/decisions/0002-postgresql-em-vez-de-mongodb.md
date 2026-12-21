@@ -1,8 +1,8 @@
 # 0002 — PostgreSQL em vez de MongoDB
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Contexto
 Os dados são altamente relacionais (transação → conta, categoria, orçamento, parcelas) e o

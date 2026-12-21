@@ -50,10 +50,10 @@ Não há dashboard web. Roda em Docker numa VPS.
 - Só o `TELEGRAM_ALLOWED_USER_ID` é atendido. Os demais são ignorados silenciosamente.
 - Não logar dados financeiros completos nem segredos.
 
-## Stack (ver status das ADRs)
+## Stack (ADRs aceitas)
 
 Go (≥1.24) · Telegram Bot API · OpenAI · PostgreSQL · Docker Compose · VPS.
-Bibliotecas propostas em `docs/decisions/0004-bibliotecas.md`.
+Bibliotecas definidas em `docs/decisions/0004-bibliotecas.md`.
 
 ## Comandos
 

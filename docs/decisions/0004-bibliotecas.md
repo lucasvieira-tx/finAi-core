@@ -1,8 +1,8 @@
 # 0004 — Bibliotecas principais
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-21
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-21)
 
 ## Decisão
 
