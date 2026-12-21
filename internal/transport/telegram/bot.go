@@ -56,7 +56,7 @@ func NewBot(ctx context.Context, opts Options, d *Dispatcher, log *slog.Logger) 
 		return nil, fmt.Errorf("telegram: não foi possível conectar o bot (token inválido ou Telegram indisponível)")
 	}
 	tb.b = b
-	d.SetClient(botClient{b: b})
+	d.SetClient(botClient{b: b, http: &http.Client{Timeout: 60 * time.Second}})
 
 	me, err := b.GetMe(ctx)
 	if err == nil {

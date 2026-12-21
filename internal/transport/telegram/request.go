@@ -23,6 +23,11 @@ type Request struct {
 	// perguntas abertas do bot (ADR 0009).
 	ReplyToMessageID int
 
+	// Arquivo (voz, áudio, foto, documento); Caption é a legenda (vai também em Text, sem
+	// Command). nil para mensagens só de texto.
+	Media   *Media
+	Caption string
+
 	// Clique em botão inline
 	CallbackID   string
 	CallbackData string
@@ -38,14 +43,23 @@ func parseUpdate(u *models.Update) (req Request, ok bool) {
 	switch {
 	case u.Message != nil:
 		m := u.Message
-		if m.From == nil || m.Text == "" {
+		if m.From == nil {
+			return req, false
+		}
+		req.Media = parseMedia(m)
+		if m.Text == "" && req.Media == nil {
 			return req, false
 		}
 		req.UserID = m.From.ID
 		req.ChatID = m.Chat.ID
 		req.MessageID = m.ID
-		req.Text = m.Text
-		req.Command, req.Args = splitCommand(m.Text)
+		if req.Media != nil {
+			req.Caption = strings.TrimSpace(m.Caption)
+			req.Text = req.Caption
+		} else {
+			req.Text = m.Text
+			req.Command, req.Args = splitCommand(m.Text)
+		}
 		if m.ReplyToMessage != nil {
 			req.ReplyToMessageID = m.ReplyToMessage.ID
 		}
