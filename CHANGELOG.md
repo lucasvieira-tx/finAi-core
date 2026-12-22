@@ -6,8 +6,34 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 
+## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
+**Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,
+`import_merge_id`; `source = 'import'`). Variáveis novas, todas com padrão: `IMPORT_ENABLED`,
+`IMPORT_OWNER_NAMES`, `IMPORT_MAX_LINES`. Veja "Da 1.0.0 para a 1.1.0" em `docs/OPERATIONS.md`.
+Rollback para 1.0.0: seguro se nada foi importado; se foi, desfaça as importações antes (ou
+restaure o backup).
+
 ### Adicionado
 - `docs/GUIA-DE-USO.md`: todas as ações do bot com exemplos ([0038](docs/changes/0038-guia-de-uso.md))
+- ADR 0017 (importação de extratos em PDF), aceita, e plano da Fase 9 ([0039](docs/changes/0039-fase-9-plano.md))
+- `internal/statement`: lê o texto de extratos em PDF, guarda só as linhas de movimento e mascara
+  os dados pessoais antes da IA (CPF, CNPJ, cartão, agência/conta, e-mail, telefone, chave Pix, seu
+  nome, nomes em Pix/TED). Ainda sem bot e sem IA; biblioteca nova `ledongthuc/pdf`
+  ([0040](docs/changes/0040-fase-9-leitura.md))
+- Importação de extratos em PDF no bot: prévia sem enviar nada, 👁️ com o texto exato que vai para
+  a IA, 🤖 Categorizar (valor conferido na linha original, repetidos de fora), resumo pendente,
+  ✅ Importar tudo, ⚠️ linhas que não entendi e `/importacoes` com ↩️ Desfazer. Migration 00010
+  (`imports`), variáveis `IMPORT_ENABLED`, `IMPORT_OWNER_NAMES`, `IMPORT_MAX_LINES`
+  ([0041](docs/changes/0041-fase-9-importacao.md))
+- Revisão da importação pendente: 🏷️ Revisar por categoria (linhas paginadas, trocar uma linha ou
+  mover a categoria inteira, cada troca ensina a regra) e 🔁 Repetidos com ➕ para incluir de volta
+  uma linha que só parecia repetida ([0042](docs/changes/0042-fase-9-revisao.md))
+- Importação com várias contas: 🔄 transferências entre suas contas (o outro lado de mesmo valor em
+  até 2 dias é reaproveitado; seu nome ou pagamento de fatura viram sugestão), transferências já no
+  bot ficam de fora, 💰 ajuste do saldo inicial pelo saldo final do extrato e parcelas da fatura
+  movidas para o período da fatura ([0043](docs/changes/0043-fase-9-contas.md))
+- Guia de uso (importação e `/importacoes`), operação (1.0.0 → 1.1.0), segurança (o que vai para a
+  IA na importação) e versão 1.1.0 ([0044](docs/changes/0044-fase-9-guia.md))
 
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,

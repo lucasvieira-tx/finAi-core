@@ -60,6 +60,20 @@ A 1.0.0 não tem migration. O que muda:
 
 Depois de subir: `docker compose exec backup finai-backup now` e `/status`.
 
+### Da 1.0.0 para a 1.1.0
+
+A 1.1.0 traz a importação de extratos em PDF e **uma migration** (`00010`: tabela `imports` e
+três colunas novas em `transactions`). Ela roda sozinha na subida. O que muda:
+1. **Variáveis novas** (todas com padrão): `IMPORT_ENABLED=true`, `IMPORT_OWNER_NAMES=` e
+   `IMPORT_MAX_LINES=1000`. Vale preencher `IMPORT_OWNER_NAMES` com o seu nome como aparece nos
+   extratos, separado por vírgula (ex.: `João Lucas Vieira,JOAO L VIEIRA`). Assim ele vira
+   `[você]` antes de ir para a IA, e o bot acha as transferências entre as suas contas.
+2. A importação usa a IA (`OPENAI_MODEL`, finalidade "importação de extratos" no `/uso`). Um
+   extrato de 3 meses costuma custar alguns centavos de dólar; ele conta no mesmo teto mensal.
+3. Nada a fazer no compose.
+
+Depois de subir: `docker compose logs --tail 50 app` (procure a migration 00010) e `/status`.
+
 ## Voltar versão (rollback)
 
 ```bash
@@ -72,6 +86,12 @@ docker compose up -d --remove-orphans
 - **Com migration:** a versão antiga pode não entender o banco novo. Volte o banco também:
   restaure o backup feito antes de atualizar (abaixo) e então suba a versão antiga. O que foi
   lançado depois do backup se perde.
+- Da 1.1.0 para a 1.0.0: a 1.0.0 não conhece a tabela `imports`, mas funciona com ela. Se você
+  nunca importou um extrato, dá para voltar só a imagem. Se importou, o mais seguro é desfazer
+  as importações em `/importacoes` antes, ou restaurar o backup de antes de atualizar. A 1.0.0
+  conta os lançamentos importados normalmente, mas não deixa desfazê-los. Para tirar a
+  migration (só se precisar), rode `docker compose run --rm app migrate down` **antes** de
+  trocar a versão, ainda com a imagem 1.1.0. Ela falha enquanto houver lançamentos importados.
 - Da 1.0.0 para a 0.8.0: seguro (sem migration). O `--remove-orphans` tira o serviço `backup`,
   que a 0.8.0 não conhece; os arquivos em `~/finai/backups` ficam.
 

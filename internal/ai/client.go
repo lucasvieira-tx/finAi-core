@@ -129,6 +129,9 @@ const PurposeReadReceipt = "read_receipt"
 // PurposeInsights é a finalidade dos insights do /relatorio.
 const PurposeInsights = "insights"
 
+// PurposeImport é a finalidade da importação de extratos (ADR 0017 §4).
+const PurposeImport = "import"
+
 // Image é uma imagem enviada junto com o texto do usuário.
 type Image struct {
 	Data []byte
@@ -144,6 +147,7 @@ type Request struct {
 	Schema          map[string]any // JSON Schema (subset do strict mode: todos os campos required, additionalProperties=false)
 	MaxOutputTokens int64          // padrão 800
 	Image           *Image         // opcional: usa o modelo de imagem e o timeout de mídia
+	Timeout         time.Duration  // opcional: substitui o timeout (respostas grandes, como a importação)
 }
 
 // Structured faz a chamada e decodifica o JSON da resposta em out (campos desconhecidos = erro).
@@ -178,6 +182,9 @@ func (c *Client) Structured(ctx context.Context, req Request, out any) error {
 		req.MaxOutputTokens = 800
 	}
 
+	if req.Timeout > 0 {
+		timeout = req.Timeout
+	}
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 

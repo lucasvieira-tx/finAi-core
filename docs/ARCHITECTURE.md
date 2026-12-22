@@ -1,6 +1,6 @@
 # Arquitetura
 
-> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21; atualizada na 1.0.0).
+> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21; atualizada na 1.1.0).
 
 ## Visão geral
 
@@ -41,6 +41,7 @@ internal/
   scheduler/                 # agendador com job_runs (uma vez por período)
   report/                    # gráficos PNG, CSV, PDF
   backup/                    # lê o status.json/restore.json do contêiner de backup
+  statement/                 # texto do extrato em PDF → linhas de movimento mascaradas (ADR 0017)
 migrations/                  # SQL versionado (goose), embutido no binário via embed.FS
 deploy/                      # docker-compose.prod.yml, guia da VPS, .env.example
   backup/                    # imagem finai-backup (Dockerfile, script, teste de ponta a ponta)
@@ -48,7 +49,7 @@ docs/                        # toda a documentação (OPERATIONS e SECURITY incl
 ```
 
 **Regra de dependência:** `transport` → `app` → `domain`; `app` usa as interfaces de `store` e
-`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. `report` e `backup` só
+`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. `report`, `statement` e `backup` só
 recebem ou leem dados prontos (não acessam banco nem IA). Isso permite testar os casos de uso com
 fakes.
 
@@ -62,6 +63,19 @@ fakes.
 4. Texto livre cria a transação com `status=pending` e envia o cartão com botões
 5. Callback `✅` → `status=confirmed` → alertas de orçamento (80/100%)
 6. Callback `🏷️` → seletor (raiz → subcategoria) → atualiza e grava `category_rules`
+
+## Fluxo da importação de um extrato (ADR 0017)
+
+1. PDF no chat → `telegram/imports.go` baixa (até 10 MB) → `app.Importer.Read`: arquivo já
+   importado? `@conta`/`#tag` da legenda → `statement.Read` (texto por posição, só linhas com data
+   ou valor, cada uma mascarada). O rascunho fica só na memória; o PDF é descartado
+2. Prévia com o que foi mascarado; 👁️ manda o `Prompt()` exato. Nada foi para a IA
+3. 🤖 → `Categorize`: blocos de 100 linhas para a IA (finalidade `import`); o código confere cada
+   movimento contra a linha original, escolhe a categoria (legenda → regra → IA → Outros), tira os
+   repetidos e grava uma importação pendente numa transação só
+4. Resumo → revisão por categoria, transferências entre contas (`import_merge_id`), repetidos →
+   ✅ `Confirm` (o lado reaproveitado sai) → comparação com o saldo final do extrato
+5. `/importacoes` → ↩️ `Undo` exclui o lote e devolve o que foi reaproveitado
 
 ## Operação
 

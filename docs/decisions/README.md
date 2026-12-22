@@ -23,3 +23,4 @@ Decisões estruturais **só passam a Aceita com aprovação do dono do projeto.*
 | 0014 | Gráficos com `gonum/plot` e PDF com `go-pdf/fpdf` | Aceita |
 | 0015 | Orçamentos, recorrências e agendador próprio (`job_runs`) | Aceita |
 | 0016 | Backup automático, observabilidade pelo bot e limites de uso | Aceita |
+| 0017 | Importação de extratos em PDF (leitura local, máscaras antes da IA, importação pendente) | Aceita |

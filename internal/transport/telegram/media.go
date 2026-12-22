@@ -21,7 +21,7 @@ const (
 	MediaAudio MediaKind = "audio" // arquivo de áudio
 	MediaPhoto MediaKind = "photo" // foto (o Telegram recomprime em JPEG)
 	MediaImage MediaKind = "image" // imagem enviada como arquivo (JPEG, PNG ou WebP)
-	MediaFile  MediaKind = "file"  // outro arquivo (PDF, planilha…): não tratado
+	MediaFile  MediaKind = "file"  // outro arquivo (PDF de extrato, planilha…)
 )
 
 // MaxPhotoSide é o maior lado da versão da foto usada (ADR 0011 §2).
@@ -33,8 +33,9 @@ type Media struct {
 	FileID       string
 	FileUniqueID string
 	MIME         string
-	Size         int64 // bytes, como o Telegram informa (0 se desconhecido)
-	Duration     int   // segundos (voz e áudio)
+	FileName     string // nome do arquivo (só documentos)
+	Size         int64  // bytes, como o Telegram informa (0 se desconhecido)
+	Duration     int    // segundos (voz e áudio)
 	Width        int
 	Height       int
 }
@@ -66,7 +67,7 @@ func parseMedia(m *models.Message) *Media {
 		if imageMIMEs[strings.ToLower(d.MimeType)] {
 			kind = MediaImage
 		}
-		return &Media{Kind: kind, FileID: d.FileID, FileUniqueID: d.FileUniqueID, MIME: strings.ToLower(d.MimeType), Size: d.FileSize}
+		return &Media{Kind: kind, FileID: d.FileID, FileUniqueID: d.FileUniqueID, MIME: strings.ToLower(d.MimeType), FileName: d.FileName, Size: d.FileSize}
 	}
 	return nil
 }

@@ -30,6 +30,9 @@ Não há dashboard web. Roda em Docker numa VPS.
   `deploy/backup/`); `/status`, aviso de erro no Telegram, batimento externo; limites por minuto
   de mensagens e IA; compose endurecido, `govulncheck`, Dependabot, `docs/SECURITY.md`; guia de
   operação `docs/OPERATIONS.md`.
+- Fase 9 (v1.1.0): importação de extratos e faturas em PDF (ADR 0017): leitura e máscaras locais
+  (`internal/statement`), prévia 👁️, IA conferida linha a linha, importação pendente com revisão
+  por categoria, repetidos, transferências entre contas, ajuste do saldo, `/importacoes`.
 
 ## Onde está cada coisa
 
@@ -207,6 +210,25 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   POSIX `finai-backup`; rode `shellcheck -s sh` e `deploy/backup/test.sh`): dump diário, cópia
   `crypt`, `status.json`/`restore.json`. O app só lê: `internal/backup` (`Read`, `Problems`) e o job
   `backup_check` (`telegram.BackupCheckJob`)
+- `internal/statement` (ADR 0017) — `Read(pdf, Options{OwnerNames})` → `Statement{Lines, Masked}`: texto
+  do PDF (`ledongthuc/pdf`, `Content()` com recover; linhas montadas pela posição em `rows`), só linhas
+  com data ou valor (`IsMovement`), cada uma mascarada (`Redactor`: CPF, CNPJ, cartão, conta, e-mail,
+  telefone, chave Pix, `[você]`, `[pessoa]` depois de Pix/TED, dígitos longos; nunca a parte inteira de
+  um valor). `Prompt()` é o texto exato que vai para a IA ("L<n>: …"). Não acessa banco nem IA; nunca
+  logue `Line.Text`. Testes com extratos falsos gerados pelo `fpdf`
+- `internal/app/imports.go` (ADR 0017) — `Importer`: `Read` (rascunho só em memória, 1h; PDF não é
+  guardado) → `Categorize` (blocos de 100 linhas, finalidade `import`, `ai.Request.Timeout`; o valor
+  da IA tem que estar escrito na linha; descrição = linha original sem data/valor; categoria legenda →
+  regra → IA → Outros; repetidos por `import_line_hash` ou lançamento parecido) → importação pendente
+  (`source='import'`, `import_id`) → `Confirm`/`Cancel`/`Undo` no lote. Sem alerta de orçamento. No
+  bot, `telegram/imports.go` (`HandleMedia(MediaFile)`, botões `imp:`, `/importacoes`)
+  Revisão (`imports_review.go`, só pendente): `Groups`/`Group` (categoria exata, páginas de 8),
+  `SetLineCategory` e `MoveCategory` (ensinam a regra), `IncludeDuplicate` (só os "parecidos";
+  repetidos e não entendidos ficam em memória)
+  Contas (`imports_accounts.go`): `Transfers`/`AcceptTransfer`/`RevertTransfer` (o outro lado
+  confirmado de mesmo valor em ±2 dias vai em `import_merge_id`: sai no confirmar, volta no desfazer),
+  `BalanceCheck`/`AdjustBalance` (saldo final conferido na linha), parcela da fatura movida
+  para o começo da fatura (`shiftParcels`)
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco
