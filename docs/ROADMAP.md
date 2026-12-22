@@ -359,7 +359,7 @@ pessoais antes da IA, categoriza, junta as transferências entre as suas contas 
 tudo numa importação pendente que você revisa e confirma de uma vez. Decisões na
 [ADR 0017](decisions/0017-importacao-de-extratos-pdf.md).
 - ✅ Plano e ADR 0017 aprovados em 2026-12-22 ([0039](changes/0039-fase-9-plano.md))
-- 🟨 `feat/f9-leitura`
+- ✅ `feat/f9-leitura` ([0040](changes/0040-fase-9-leitura.md))
 
 | Branch | Entrega |
 |---|---|

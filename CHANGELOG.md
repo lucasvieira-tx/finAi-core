@@ -9,6 +9,10 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 ### Adicionado
 - `docs/GUIA-DE-USO.md`: todas as ações do bot com exemplos ([0038](docs/changes/0038-guia-de-uso.md))
 - ADR 0017 (importação de extratos em PDF), aceita, e plano da Fase 9 ([0039](docs/changes/0039-fase-9-plano.md))
+- `internal/statement`: lê o texto de extratos em PDF, guarda só as linhas de movimento e mascara
+  os dados pessoais antes da IA (CPF, CNPJ, cartão, agência/conta, e-mail, telefone, chave Pix, seu
+  nome, nomes em Pix/TED). Ainda sem bot e sem IA; biblioteca nova `ledongthuc/pdf`
+  ([0040](docs/changes/0040-fase-9-leitura.md))
 
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,

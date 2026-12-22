@@ -41,6 +41,7 @@ internal/
   scheduler/                 # agendador com job_runs (uma vez por período)
   report/                    # gráficos PNG, CSV, PDF
   backup/                    # lê o status.json/restore.json do contêiner de backup
+  statement/                 # texto do extrato em PDF → linhas de movimento mascaradas (ADR 0017)
 migrations/                  # SQL versionado (goose), embutido no binário via embed.FS
 deploy/                      # docker-compose.prod.yml, guia da VPS, .env.example
   backup/                    # imagem finai-backup (Dockerfile, script, teste de ponta a ponta)
@@ -48,7 +49,7 @@ docs/                        # toda a documentação (OPERATIONS e SECURITY incl
 ```
 
 **Regra de dependência:** `transport` → `app` → `domain`; `app` usa as interfaces de `store` e
-`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. `report` e `backup` só
+`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. `report`, `statement` e `backup` só
 recebem ou leem dados prontos (não acessam banco nem IA). Isso permite testar os casos de uso com
 fakes.
 

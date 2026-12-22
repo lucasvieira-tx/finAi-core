@@ -207,6 +207,12 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   POSIX `finai-backup`; rode `shellcheck -s sh` e `deploy/backup/test.sh`): dump diário, cópia
   `crypt`, `status.json`/`restore.json`. O app só lê: `internal/backup` (`Read`, `Problems`) e o job
   `backup_check` (`telegram.BackupCheckJob`)
+- `internal/statement` (ADR 0017) — `Read(pdf, Options{OwnerNames})` → `Statement{Lines, Masked}`: texto
+  do PDF (`ledongthuc/pdf`, `Content()` com recover; linhas montadas pela posição em `rows`), só linhas
+  com data ou valor (`IsMovement`), cada uma mascarada (`Redactor`: CPF, CNPJ, cartão, conta, e-mail,
+  telefone, chave Pix, `[você]`, `[pessoa]` depois de Pix/TED, dígitos longos; nunca a parte inteira de
+  um valor). `Prompt()` é o texto exato que vai para a IA ("L<n>: …"). Não acessa banco nem IA; nunca
+  logue `Line.Text`. Testes com extratos falsos gerados pelo `fpdf`
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco
