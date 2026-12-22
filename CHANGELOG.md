@@ -8,7 +8,7 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ### Adicionado
 - `docs/GUIA-DE-USO.md`: todas as ações do bot com exemplos ([0038](docs/changes/0038-guia-de-uso.md))
-- ADR 0017 (importação de extratos em PDF), como Proposta, e plano da Fase 9 ([0039](docs/changes/0039-fase-9-plano.md))
+- ADR 0017 (importação de extratos em PDF), aceita, e plano da Fase 9 ([0039](docs/changes/0039-fase-9-plano.md))
 
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,

@@ -1,8 +1,8 @@
 # 0017 — Importação de extratos em PDF
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-22
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-22)
 
 ## Contexto
 Hoje o histórico só começa no dia em que você passa a usar o bot. Quem tem várias contas precisa

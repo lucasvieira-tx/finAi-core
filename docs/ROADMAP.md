@@ -14,7 +14,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | 🟨 (código pronto; PRs, tag e uso real com o dono) | v1.0.0 |
-| 9 — Importação de extratos em PDF | ⏸️ (plano e ADR 0017 aguardando aprovação) | v1.1.0 |
+| 9 — Importação de extratos em PDF | 🟨 | v1.1.0 |
 
 ---
 
@@ -357,8 +357,9 @@ Bot:  🚨 Erro: falha ao enviar o resumo semanal (scheduler). Mais detalhes no 
 cartão, e o bot monta o histórico inicial. Ele lê o texto no próprio bot, mascara os dados
 pessoais antes da IA, categoriza, junta as transferências entre as suas contas e ajusta o saldo,
 tudo numa importação pendente que você revisa e confirma de uma vez. Decisões na
-[ADR 0017](decisions/0017-importacao-de-extratos-pdf.md) (Proposta).
-- ⏸️ Plano e ADR 0017 aguardando aprovação ([0039](changes/0039-fase-9-plano.md))
+[ADR 0017](decisions/0017-importacao-de-extratos-pdf.md).
+- ✅ Plano e ADR 0017 aprovados em 2026-12-22 ([0039](changes/0039-fase-9-plano.md))
+- 🟨 `feat/f9-leitura`
 
 | Branch | Entrega |
 |---|---|

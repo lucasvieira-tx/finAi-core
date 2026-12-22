@@ -4,7 +4,7 @@
 - **Versão:** 1.1.0 (planejada)
 - **Branch:** `claude/gallant-fermi-a6b7dt` (escopo de `docs/f9-plano`)
 - **Data:** 2026-12-22
-- **ADRs relacionadas:** 0017 (Proposta), 0008, 0010, 0011
+- **ADRs relacionadas:** 0017 (Aceita em 2026-12-22), 0008, 0010, 0011
 
 ## O que mudou
 ADR 0017 como Proposta e o plano da Fase 9 no `ROADMAP.md`: importar extratos de conta e
