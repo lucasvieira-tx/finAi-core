@@ -14,6 +14,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | 🟨 (código pronto; PRs, tag e uso real com o dono) | v1.0.0 |
+| 9 — Importação de extratos em PDF | ⏸️ (plano e ADR 0017 aguardando aprovação) | v1.1.0 |
 
 ---
 
@@ -350,3 +351,65 @@ Bot:  🚨 Erro: falha ao enviar o resumo semanal (scheduler). Mais detalhes no 
 - o CI barra dependência com vulnerabilidade conhecida;
 - `docs/OPERATIONS.md` responde "como eu…" para instalar, atualizar, voltar versão e restaurar;
 - a v1.0.0 está publicada.
+
+## Fase 9 — Importação de extratos em PDF (v1.1.0)
+**Objetivo:** você manda os PDFs de extrato dos últimos meses, de cada conta e da fatura do
+cartão, e o bot monta o histórico inicial. Ele lê o texto no próprio bot, mascara os dados
+pessoais antes da IA, categoriza, junta as transferências entre as suas contas e ajusta o saldo,
+tudo numa importação pendente que você revisa e confirma de uma vez. Decisões na
+[ADR 0017](decisions/0017-importacao-de-extratos-pdf.md) (Proposta).
+- ⏸️ Plano e ADR 0017 aguardando aprovação ([0039](changes/0039-fase-9-plano.md))
+
+| Branch | Entrega |
+|---|---|
+| `docs/f9-plano` | ADR 0017 (Proposta) e este plano |
+| `feat/f9-leitura` | `internal/statement`: texto do PDF em linhas (`ledongthuc/pdf`), filtro de linhas de movimento, máscaras (CPF, CNPJ, cartão, agência/conta, e-mail, telefone, chave Pix, `[você]` por `IMPORT_OWNER_NAMES`, `[pessoa]` depois de Pix/TED) com o relatório do que foi mascarado. Extratos falsos gerados com `fpdf` nos testes. Sem bot e sem IA ainda |
+| `feat/f9-importacao` | Migration (`imports`, `transactions.import_id`/`import_line_hash`, `source = 'import'`). `app.Import`: chamadas de até 150 linhas (finalidade `import`), validação (o valor tem que estar escrito na linha), categoria pela legenda → regra → IA → Outros, repetidos. No bot: PDF com `@conta` na legenda (ou pergunta a conta), 👁️ Ver o que vai para a IA, 🤖 Categorizar, resumo, ✅ Importar tudo, ❌ Cancelar, linhas que não entendi, `/importacoes` com ↩️ Desfazer importação. Sem alerta de orçamento na importação |
+| `feat/f9-revisao` | 🏷️ Revisar por categoria: linhas paginadas, trocar a categoria de uma linha ou mover a categoria inteira, cada troca ensina a regra |
+| `feat/f9-contas` | Transferências entre as suas contas (par de mesmo valor em até 2 dias, `[você]`, `own_transfer`), reaproveitando o outro lado se já existir. 💰 Ajustar o saldo inicial pelo saldo final do extrato. Fatura do cartão: compras, estornos, "Pagamento recebido" pulado, parcela "3/10" no período da fatura |
+| `docs/f9-guia` | `docs/GUIA-DE-USO.md` (importação), `docs/OPERATIONS.md` (variáveis novas), `docs/SECURITY.md` (o que vai para a IA na importação), `VERSION` 1.1.0 |
+
+**Como vai ficar:**
+```
+Você: 📄 extrato-inter-set-nov.pdf   (legenda: @inter)
+Bot:  📄 Extrato @inter · 01/09 a 30/11
+      Li 132 linhas. 🔒 Mascarei: seu nome (3×), CPF (1×), 12 nomes em Pix, 4 números.
+      Nada foi enviado para a IA ainda.
+      [👁️ Ver o que vai para a IA] [🤖 Categorizar] [❌ Cancelar]
+
+Você: 🤖 Categorizar
+Bot:  📥 Importação @inter · 01/09 a 30/11 (pendente)
+      127 lançamentos · saídas R$ 9.842,10 · entradas R$ 10.500,00
+      🍽️ Alimentação 38 · R$ 2.310,45
+      🚗 Transporte 21 · R$ 640,90
+      🏠 Moradia 3 · R$ 4.500,00
+      …
+      🔄 5 parecem transferências entre suas contas
+      🔁 14 já estavam no bot (fora da importação)
+      ⚠️ 2 linhas não entendi
+      [✅ Importar tudo] [🏷️ Revisar por categoria]
+      [🔄 Transferências] [⚠️ Não entendi] [❌ Cancelar]
+
+Você: ✅ Importar tudo
+Bot:  ✅ 127 lançamentos importados em @inter.
+      O saldo final do extrato é R$ 1.234,56; no bot, R$ 980,00.
+      [💰 Ajustar o saldo inicial] [Agora não]
+```
+
+**Fora desta fase:**
+- PDF escaneado (sem texto) e envio do PDF inteiro para a IA;
+- PDF com senha;
+- OFX e CSV;
+- leitor dedicado por banco (só se a IA ler mal algum layout);
+- criar as parcelas futuras de uma compra vista na fatura;
+- PDF de comprovante (continua: mande um print).
+
+**Pronto quando:**
+- um extrato de cada banco que você usa (conta e fatura) importa com as linhas certas, sem
+  repetir o que já estava no bot;
+- o 👁️ mostra o texto exato enviado, sem seu nome, CPF, agência, conta nem números de cartão;
+- importar o mesmo arquivo de novo é recusado, e um extrato sobreposto não duplica nada;
+- uma transferência entre duas contas importadas vira um só `transfer`;
+- depois de ajustar o saldo, o `/saldo` bate com o saldo final do extrato;
+- ↩️ Desfazer importação remove o lote inteiro;
+- a v1.1.0 está publicada.
