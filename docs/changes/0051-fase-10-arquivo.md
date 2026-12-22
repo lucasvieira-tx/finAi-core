@@ -42,3 +42,6 @@ Nenhuma nova: precisa de `DASHBOARD_ENABLED=true`.
 ## Impactos e limitações
 - O arquivo é uma foto do momento em que foi gerado (o rodapé diz quando).
 - O Telegram guarda o arquivo na conversa, como já acontece com o `/exportar`.
+- O plano previa os 10 maiores lançamentos **por categoria** no arquivo. Ficou igual ao painel
+  (os 10 maiores do mês): por categoria, o arquivo crescia muito e repetia o que a aba Para onde
+  vai já mostra. A lista completa continua no `/exportar`.

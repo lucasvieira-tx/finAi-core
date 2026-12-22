@@ -6,6 +6,11 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 
+## [1.2.0] - 2026-12-22 — Fase 10: painel financeiro local
+**Sem migration.** Variáveis novas: `DASHBOARD_ENABLED` (padrão `false`), `DASHBOARD_TOKEN`,
+`DASHBOARD_URL`. Veja "Da 1.1.0 para a 1.2.0" e "Painel" em `docs/OPERATIONS.md`. Rollback para
+1.1.0: seguro.
+
 ### Adicionado
 - ADR 0018 (painel financeiro local no navegador), aceita, e plano da Fase 10
   ([0045](docs/changes/0045-fase-10-plano.md))
@@ -27,6 +32,8 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - `/painel arquivo [mês] [resumido]` e botões 📄: o painel do mês num HTML único que abre sem
   servidor nem internet; o resumido não tem descrições nem contas
   ([0051](docs/changes/0051-fase-10-arquivo.md))
+- Guia de uso (painel), operação (rodar local, túnel SSH, atualizar para 1.2.0), segurança e
+  arquitetura ([0052](docs/changes/0052-fase-10-guia.md))
 
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,

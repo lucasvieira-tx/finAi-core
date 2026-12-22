@@ -9,7 +9,8 @@
 (o dono, João Lucas). Ele registra receitas e despesas enviadas por texto, áudio ou foto de
 comprovante; a IA (OpenAI) extrai os dados e sugere a categoria; o usuário confirma por botões.
 Pelo bot também saem consultas, orçamentos, recorrências e relatórios (texto, gráficos, CSV, PDF).
-Não há dashboard web. Roda em Docker numa VPS.
+Não há site público: o painel (Fase 10) é só leitura e abre só em `127.0.0.1`. Roda em Docker
+numa VPS (ou na máquina do dono).
 
 ## Estado atual
 
@@ -33,6 +34,9 @@ Não há dashboard web. Roda em Docker numa VPS.
 - Fase 9 (v1.1.0): importação de extratos e faturas em PDF (ADR 0017): leitura e máscaras locais
   (`internal/statement`), prévia 👁️, IA conferida linha a linha, importação pendente com revisão
   por categoria, repetidos, transferências entre contas, ajuste do saldo, `/importacoes`.
+- Fase 10 (v1.2.0): painel local no navegador (ADR 0018): `/painel` (link com token, só
+  `127.0.0.1`), KPIs, gráficos SVG, compromissos, pontos de atenção por regras, lançamentos,
+  comentários da IA sob pedido, `/painel arquivo` (HTML único, resumido sem descrições).
 
 ## Onde está cada coisa
 
@@ -229,6 +233,21 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   confirmado de mesmo valor em ±2 dias vai em `import_merge_id`: sai no confirmar, volta no desfazer),
   `BalanceCheck`/`AdjustBalance` (saldo final conferido na linha), parcela da fatura movida
   para o começo da fatura (`shiftParcels`)
+- `internal/app/dashboard.go` e `attention.go` (ADR 0018) — `Ledger.Dashboard(DashboardQuery{Month,
+  AccountID, CategoryID})` calcula tudo em Go a partir de `queries/dashboard.sql` (12 meses de
+  confirmados, saldos por mês e conta, parcelas futuras): KPIs, meses, categorias com média de 3
+  meses, calendário, maiores, lugares (`placeKey`), `Commitments` (faturas, parcelas, recorrências,
+  projeção de 30 dias). `attentionFor` é pura, com limiares `Attn…`; cada ponto tem o número no
+  título/detalhe e um link (`CategoryID`, `Text`, `Tab`)
+- `internal/dashboard` (ADR 0018) — `New(src, Options{Token, Log, AI})` é um `http.Handler` montado
+  com `srv.Mount(dashboard.Prefix, h)`. `ServeHTTP` faz as checagens (Host local, token → cookie
+  `finai_painel` + 303, 404 sem token, só GET exceto `h.posts`, CSP). Abas em `tabs` (`view.go`) +
+  `templates/*.html` (sem estilo nem script inline: cor por classe CSS). Gráficos em
+  `dashboard/chart` (SVG com `<title>`, legenda e "Ver em tabela"). Filtros que valem em todas as
+  abas: `mes`, `conta`, `cat` (`Query.base()`); `q`, `tipo`, `pag` só em Lançamentos. `POST
+  /painel/comentarios` (só com IA): cookie + `Sec-Fetch-Site` + `Origin` + CSRF. `RenderFile`
+  (arquivo, `File=true`, painéis `aba-<id>`; `Summary` sem descrições). No bot,
+  `telegram.RegisterDashboard` (`/painel`, `/painel arquivo`, botões `pnl:aamm[r]`)
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

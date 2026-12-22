@@ -63,7 +63,7 @@ docker login ghcr.io -u lucasvieira-tx   # cole o token como senha
 
 ```bash
 mkdir -p ~/finai && cd ~/finai
-V=v1.1.0   # a versão que você vai rodar
+V=v1.2.0   # a versão que você vai rodar
 curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/docker-compose.prod.yml
 curl -fsSL  https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/$V/deploy/.env.example -o .env
 chmod 600 .env
@@ -100,14 +100,14 @@ No Telegram, mande `/start` e depois `/gasto 1 teste` e `/desfazer`.
 
 ```bash
 cd ~/finai
-sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=1.1.0/' .env
-curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v1.1.0/deploy/docker-compose.prod.yml
+sed -i 's/^FINAI_VERSION=.*/FINAI_VERSION=1.2.0/' .env
+curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v1.2.0/deploy/docker-compose.prod.yml
 docker compose pull && docker compose up -d   # baixa o app e o backup
 docker compose logs --tail 50 app   # as migrations novas rodam sozinhas na subida
 ```
 
 Ao atualizar, compare o seu `.env` com o `.env.example` da versão nova: variáveis novas
-aparecem lá (ex.: as da IA na 0.4.0). **Da 0.8.x para a 1.0.0**, **da 1.0.0 para a 1.1.0** e o passo a passo completo
+aparecem lá (ex.: as da IA na 0.4.0). **Da 0.8.x para a 1.0.0**, **da 1.0.0 para a 1.1.0**, **da 1.1.0 para a 1.2.0** e o passo a passo completo
 (backup antes, conferir variáveis): [guia de operação](../docs/OPERATIONS.md#atualizar).
 
 **Rollback:** volte o `FINAI_VERSION` anterior e rode `docker compose up -d`.

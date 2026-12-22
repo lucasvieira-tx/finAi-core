@@ -16,6 +16,7 @@ este guia é o "como eu…" do dia a dia. Segurança e troca de segredos: [SECUR
 | Dados | volume Docker `finai_pgdata` (inclui as fotos dos comprovantes) |
 | Backups na VPS | `~/finai/backups/` (dumps `600`, `status.json`, `restore.json`) |
 | Backups externos | o remote do `BACKUP_REMOTE` (criptografado), `daily/` e `monthly/` |
+| Painel | `/painel` no bot (com `DASHBOARD_ENABLED=true`); abre em `127.0.0.1:8080` (na VPS, por túnel SSH) |
 | Saúde | `/status` no bot; `curl -s 127.0.0.1:8080/healthz`; `docker compose ps` |
 | Logs | `docker compose logs --tail 100 app` (ou `db`, `backup`) |
 
@@ -33,7 +34,7 @@ Siga o [guia de deploy](../deploy/README.md) §1 a §5. Para a 1.0.0 completa, d
 
 ```bash
 cd ~/finai
-V=1.1.0   # a versão nova (veja as Releases no GitHub)
+V=1.2.0   # a versão nova (veja as Releases no GitHub)
 sed -i "s/^FINAI_VERSION=.*/FINAI_VERSION=$V/" .env
 curl -fsSLO https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v$V/deploy/docker-compose.prod.yml
 curl -fsSL  https://raw.githubusercontent.com/lucasvieira-tx/finAi-core/v$V/deploy/.env.example -o .env.example.novo
@@ -74,6 +75,58 @@ três colunas novas em `transactions`). Ela roda sozinha na subida. O que muda:
 
 Depois de subir: `docker compose logs --tail 50 app` (procure a migration 00010) e `/status`.
 
+### Da 1.1.0 para a 1.2.0
+
+A 1.2.0 traz o painel financeiro (ADR 0018) e **não tem migration**. O que muda:
+1. **Variáveis novas:** `DASHBOARD_ENABLED=false`, `DASHBOARD_TOKEN=` e
+   `DASHBOARD_URL=http://127.0.0.1:8080`. O painel vem **desligado**: ligue com
+   `DASHBOARD_ENABLED=true` e veja a seção [Painel](#painel).
+2. O compose novo deixa explícito `HTTP_ADDR: ":8080"` dentro do container. A porta continua
+   publicada só em `127.0.0.1`. Baixe o compose da versão, como em todo update.
+3. Os comentários da IA no painel só rodam quando você clica (finalidade `insights` no `/uso`).
+
+Depois de subir: `/painel` no bot e o túnel abaixo.
+
+## Painel
+
+O painel é servido pelo próprio app, na mesma porta do `/healthz`, e só aceita conexões de
+`127.0.0.1`/`localhost`. Para ligar:
+
+```bash
+sed -i 's/^DASHBOARD_ENABLED=.*/DASHBOARD_ENABLED=true/' .env
+docker compose up -d app
+```
+
+**Rodando na sua máquina** (`make run` ou `make up`): mande `/painel` no bot e abra o link.
+
+**Rodando na VPS:** a porta não está aberta para a internet (e não deve estar). Abra um túnel
+SSH a partir do seu computador e deixe o terminal aberto enquanto usa o painel:
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 usuario@sua-vps
+```
+
+Depois abra o link do `/painel` no navegador do seu computador. Se a porta 8080 já estiver em
+uso aí, troque o primeiro número (ex.: `-L 9090:127.0.0.1:8080`) e use `DASHBOARD_URL` com a
+mesma porta, ou só troque a porta no link.
+
+**Link fixo:** sem `DASHBOARD_TOKEN`, cada reinício gera um link novo (o antigo para de
+funcionar). Para guardar nos favoritos, fixe um token no `.env` e reinicie o app:
+
+```bash
+openssl rand -hex 32
+```
+
+**Longe do computador:** `/painel arquivo` (ou o botão 📄) manda o painel do mês como arquivo
+HTML. Ele abre no celular, sem túnel.
+
+| Sintoma | O que fazer |
+|---|---|
+| "Página não encontrada" | O link é de antes do último reinício (peça `/painel` de novo) ou o cookie expirou (12 h): abra o link do bot de novo |
+| O navegador não conecta | Na VPS, o túnel não está aberto. Na sua máquina, veja se o app está no ar (`curl -s 127.0.0.1:8080/healthz`) |
+| Abriu por um IP da rede ou um nome que não é `localhost`/`127.0.0.1` | Recusado de propósito (ADR 0018): use o túnel |
+| Aviso no log "painel ligado com HTTP_ADDR aceitando a rede" | Fora do Docker, use `HTTP_ADDR=127.0.0.1:8080`. No Docker é esperado (a porta é publicada só em `127.0.0.1`) |
+
 ## Voltar versão (rollback)
 
 ```bash
@@ -86,6 +139,7 @@ docker compose up -d --remove-orphans
 - **Com migration:** a versão antiga pode não entender o banco novo. Volte o banco também:
   restaure o backup feito antes de atualizar (abaixo) e então suba a versão antiga. O que foi
   lançado depois do backup se perde.
+- Da 1.2.0 para a 1.1.0: seguro (sem migration). As variáveis `DASHBOARD_*` são ignoradas.
 - Da 1.1.0 para a 1.0.0: a 1.0.0 não conhece a tabela `imports`, mas funciona com ela. Se você
   nunca importou um extrato, dá para voltar só a imagem. Se importou, o mais seguro é desfazer
   as importações em `/importacoes` antes, ou restaurar o backup de antes de atualizar. A 1.0.0

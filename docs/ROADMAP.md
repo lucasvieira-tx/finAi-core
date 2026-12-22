@@ -15,7 +15,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | 🟨 (código pronto; PRs, tag e uso real com o dono) | v1.0.0 |
 | 9 — Importação de extratos em PDF | 🟨 (código pronto; PR, tag e uso real com o dono) | v1.1.0 |
-| 10 — Painel financeiro local | 🟨 (em andamento) | v1.2.0 |
+| 10 — Painel financeiro local | 🟨 (código pronto; PR, tag e uso real com o dono) | v1.2.0 |
 
 ---
 
@@ -432,6 +432,7 @@ HTML pelo Telegram. Decisões na [ADR 0018](decisions/0018-painel-local.md).
 - ✅ `feat/f10-atencao` ([0049](changes/0049-fase-10-atencao.md))
 - ✅ `feat/f10-detalhes` ([0050](changes/0050-fase-10-detalhes.md))
 - ✅ `feat/f10-arquivo` ([0051](changes/0051-fase-10-arquivo.md))
+- ✅ `docs/f10-guia` ([0052](changes/0052-fase-10-guia.md)) — falta: merge do PR, tag `v1.2.0` e o uso real
 
 | Branch | Entrega |
 |---|---|
@@ -449,7 +450,7 @@ HTML pelo Telegram. Decisões na [ADR 0018](decisions/0018-painel-local.md).
 Você: /painel
 Bot:  📊 Seu painel: http://127.0.0.1:8080/painel?t=…
       Abre só nesta máquina (na VPS, use o túnel SSH). O link vale até o app reiniciar.
-      [📄 Arquivo deste mês]
+      [📄 Arquivo do mês] [📄 Resumido]
 
 Navegador — Visão geral · novembro/2026            [mês ▾] [conta ▾] [categoria ▾]
   Receitas R$ 10.500 (▲ 2%)   Despesas R$ 8.120 (▼ 5%)   Sobra R$ 2.380 · 23% da renda
