@@ -1,8 +1,8 @@
 # 0018 — Painel financeiro local no navegador
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-22
-- **Aprovado por:** —
+- **Aprovado por:** João Lucas (2026-12-22)
 
 ## Contexto
 Com o histórico da importação (ADR 0017), há dados para ver a vida financeira de uma vez:
@@ -57,7 +57,7 @@ Restrições:
 - **Contra outro site aberto no seu navegador (DNS rebinding):** o `Host` tem que ser
   `127.0.0.1:<porta>` ou `localhost:<porta>`; senão, `404`. Sem CORS.
 - **Cabeçalhos:**
-  - `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  - `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` (`form-action 'self'`: os filtros são um formulário `GET` para o próprio painel);
   - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`.
 - **Só `GET`**, menos o botão de comentários do item 5. Qualquer outro método responde `405`.
 
@@ -175,7 +175,7 @@ são do Go.
 
 ## Consequências
 - O PRD muda: o "dashboard web" sai de "fora do escopo" e entra como "painel local, só leitura".
-  O PRD só é atualizado quando esta ADR for aceita.
+  O PRD foi atualizado na aceitação.
 - Uma superfície nova, ainda que local. A proteção é o endereço local, o token que vira cookie, a
   checagem de `Host`, a CSP estrita e o acesso só de leitura. Tudo isso vai para o
   `docs/SECURITY.md` com testes (token errado, `Host` errado, cabeçalhos, método).

@@ -65,6 +65,12 @@ type Config struct {
 	ImportOwnerNames []string `env:"IMPORT_OWNER_NAMES"`
 	ImportMaxLines   int      `env:"IMPORT_MAX_LINES" envDefault:"1000"`
 
+	// Painel local (ADR 0018): só leitura, no servidor HTTP do app. DashboardToken vazio = um
+	// novo a cada vez que o app sobe; DashboardURL é a base do link que o /painel manda.
+	DashboardEnabled bool   `env:"DASHBOARD_ENABLED" envDefault:"false"`
+	DashboardToken   string `env:"DASHBOARD_TOKEN"`
+	DashboardURL     string `env:"DASHBOARD_URL" envDefault:"http://127.0.0.1:8080"`
+
 	// Valores derivados em Load (micro-dólares).
 	AIPriceInputMicro   int64 `env:"-"`
 	AIPriceOutputMicro  int64 `env:"-"`
@@ -165,6 +171,12 @@ func (c *Config) validate() error {
 	}
 	if c.ImportMaxLines < 1 || c.ImportMaxLines > 5000 {
 		errs = append(errs, errors.New("IMPORT_MAX_LINES deve ficar entre 1 e 5000"))
+	}
+	if c.DashboardToken != "" && len(c.DashboardToken) < 32 {
+		errs = append(errs, errors.New("DASHBOARD_TOKEN deve ter pelo menos 32 caracteres (ou fique vazio para um novo a cada início)"))
+	}
+	if u, err := url.Parse(c.DashboardURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+		errs = append(errs, fmt.Errorf("DASHBOARD_URL inválida %q: use só o endereço, ex.: http://127.0.0.1:8080", c.DashboardURL))
 	}
 	if c.RateLimitMessages < 0 || c.RateLimitAI < 0 {
 		errs = append(errs, errors.New("RATE_LIMIT_MESSAGES e RATE_LIMIT_AI não podem ser negativos (0 = sem limite)"))

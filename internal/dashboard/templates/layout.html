@@ -1,0 +1,53 @@
+{{define "top"}}<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>{{.Tab.Name}} · {{.MonthLabel}} · finAi</title>
+{{if .File}}<style>{{.CSS}}</style>{{else}}<link rel="stylesheet" href="/painel/static/painel.css">{{end}}
+</head>
+<body{{if .File}} class="file"{{end}}>
+<header class="bar">
+  <div class="brand"><span class="logo" aria-hidden="true">◆</span> finAi <span class="muted">· painel</span></div>
+  <nav class="tabs" aria-label="Abas">
+    {{- range .Tabs}}
+    <a href="{{$.Link .Path}}" data-tab="{{tabID .Path}}"{{if eq .Path $.Tab.Path}} aria-current="page"{{end}}><span class="long">{{.Name}}</span><span class="short">{{.Short}}</span></a>
+    {{- end}}
+  </nav>
+</header>
+{{if not .File}}
+<form class="filters" method="get" action="/painel{{.Tab.Path}}" aria-label="Filtros">
+  <label>Mês
+    <select name="mes">{{range .Months}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </label>
+  <label>Conta
+    <select name="conta"><option value="">Todas</option>{{range .Accounts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </label>
+  <label>Categoria
+    <select name="cat"><option value="">Todas</option>{{range .Categories}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </label>
+  <button type="submit">Aplicar</button>
+  {{if or .Q.Account .Q.Category}}<a class="clear" href="{{.Clear}}">Limpar filtros</a>{{end}}
+</form>
+{{end}}
+<main>
+<p class="context">
+  <strong>{{.MonthLabel}}</strong>{{if .D.Partial}} · mês em andamento, comparado com o mesmo trecho do mês anterior{{end}}
+  {{- if .D.Account.ID}} · conta <strong>{{.D.Account.Name}}</strong>{{end}}
+  {{- if .D.Category}} · categoria <strong>{{.D.Category}}</strong>{{end}}
+  {{- if .File}} · gerado em {{.Now.Format "02/01/2006 15:04"}}{{if .Summary}} · resumido (sem descrições nem contas){{end}}{{end}}
+</p>
+{{end}}
+
+{{define "bottom"}}
+</main>
+<footer class="foot">
+  <p>Só confirmados e já ocorridos; transferências não contam como receita nem despesa. Valores em reais.
+  {{if not .File}}O painel é só leitura: lance e edite pelo bot.{{end}}</p>
+</footer>
+{{if .File}}<script>{{.JS}}</script>{{else}}<script src="/painel/static/painel.js"></script>{{end}}
+</body>
+</html>
+{{end}}

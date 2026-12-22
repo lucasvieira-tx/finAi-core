@@ -15,7 +15,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | 🟨 (código pronto; PRs, tag e uso real com o dono) | v1.0.0 |
 | 9 — Importação de extratos em PDF | 🟨 (código pronto; PR, tag e uso real com o dono) | v1.1.0 |
-| 10 — Painel financeiro local | ⏸️ (ADR 0018 e plano aguardando aprovação) | v1.2.0 |
+| 10 — Painel financeiro local | 🟨 (em andamento) | v1.2.0 |
 
 ---
 
@@ -425,7 +425,8 @@ Bot:  ✅ 127 lançamentos importados em @inter.
 vez: KPIs, para onde vai o dinheiro, o que já está comprometido, pontos de atenção e comentários
 da IA sob demanda. Você pede o link com `/painel` no bot; o mesmo painel também sai como arquivo
 HTML pelo Telegram. Decisões na [ADR 0018](decisions/0018-painel-local.md).
-- ⏸️ Plano e ADR 0018 aguardando aprovação ([0045](changes/0045-fase-10-plano.md))
+- ✅ Plano e ADR 0018 aprovados ([0045](changes/0045-fase-10-plano.md))
+- ✅ `feat/f10-base` ([0046](changes/0046-fase-10-base.md))
 
 | Branch | Entrega |
 |---|---|

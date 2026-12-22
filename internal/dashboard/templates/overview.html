@@ -1,0 +1,64 @@
+{{define "overview"}}{{template "top" .}}
+{{template "kpis" .}}
+{{template "accounts" .}}
+{{template "bottom" .}}{{end}}
+
+{{define "kpis"}}{{$d := .D}}
+<section aria-labelledby="kpi-h">
+<h2 id="kpi-h" class="sr">Indicadores do mês</h2>
+<div class="kpis">
+  <div class="kpi">
+    <h3>Receitas</h3>
+    <p class="value">{{brl $d.Income}}</p>
+    {{template "deltas" (deltaPair $d.Income $d.PrevIncome $d.AvgIncome true $d.HasHistory)}}
+  </div>
+  <div class="kpi">
+    <h3>Despesas</h3>
+    <p class="value">{{brl $d.Expense}}</p>
+    {{template "deltas" (deltaPair $d.Expense $d.PrevExpense $d.AvgExpense false $d.HasHistory)}}
+  </div>
+  <div class="kpi">
+    <h3>Sobra</h3>
+    <p class="value{{if neg $d.Savings}} negative{{end}}">{{brl $d.Savings}}</p>
+    <p class="sub">{{if rateOK $d}}{{rate $d}}% da receita{{else}}sem receita no mês{{end}}</p>
+  </div>
+  <div class="kpi">
+    <h3>Patrimônio</h3>
+    <p class="value{{if neg $d.NetWorth}} negative{{end}}">{{brl $d.NetWorth}}</p>
+    <p class="sub">soma dos saldos{{if not $d.Partial}} no fim do mês{{end}}</p>
+  </div>
+  <div class="kpi">
+    <h3>Reserva</h3>
+    {{if reserveOK $d}}<p class="value">{{tenths (reserve $d)}} <span class="unit">meses</span></p>
+    <p class="sub">saldo das contas ÷ despesa média</p>
+    {{else}}<p class="value muted">—</p><p class="sub">sem despesas nos 3 meses anteriores</p>{{end}}
+  </div>
+  <div class="kpi">
+    <h3>Comprometido</h3>
+    {{if committedOK $d}}<p class="value">{{committed $d}}% <span class="unit">da renda</span></p>
+    {{else}}<p class="value">{{brl $d.Commitments.Total}}</p>{{end}}
+    <p class="sub">faturas, parcelas e contas fixas a vencer</p>
+  </div>
+</div>
+</section>
+{{end}}
+
+{{define "deltas"}}<p class="deltas">
+  {{with .Prev}}{{if .Text}}<span class="delta {{.Class}}" title="{{.Title}}">{{.Text}} <span class="vs">vs. mês anterior</span></span>{{end}}{{end}}
+  {{with .Avg}}{{if .Text}}<span class="delta {{.Class}}" title="{{.Title}}">{{.Text}} <span class="vs">vs. média de 3 meses</span></span>{{end}}{{end}}
+</p>{{end}}
+
+{{define "accounts"}}{{if not .Summary}}
+<section class="card" aria-labelledby="acc-h">
+<h2 id="acc-h">Patrimônio por conta</h2>
+{{if .D.Accounts}}
+<table class="table">
+<thead><tr><th scope="col">Conta</th><th scope="col">Tipo</th><th scope="col" class="num">Saldo</th></tr></thead>
+<tbody>
+{{range .D.Accounts}}<tr><th scope="row">{{.Name}}</th><td>{{accountType .Type}}</td><td class="num{{if neg .Cents}} negative{{end}}">{{brl .Cents}}</td></tr>
+{{end}}</tbody>
+<tfoot><tr><th scope="row">Total</th><td></td><td class="num">{{brl .D.NetWorth}}</td></tr></tfoot>
+</table>
+{{else}}<p class="empty">Nenhuma conta.</p>{{end}}
+</section>
+{{end}}{{end}}

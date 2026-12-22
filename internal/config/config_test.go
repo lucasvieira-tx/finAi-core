@@ -59,6 +59,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.BackupStatusFile != "/backups/status.json" || cfg.BackupMaxAge != 26*time.Hour {
 		t.Errorf("backup: %q %s", cfg.BackupStatusFile, cfg.BackupMaxAge)
 	}
+	if cfg.DashboardEnabled || cfg.DashboardToken != "" || cfg.DashboardURL != "http://127.0.0.1:8080" {
+		t.Errorf("painel: %v %q %q", cfg.DashboardEnabled, cfg.DashboardToken, cfg.DashboardURL)
+	}
 	if lvl, _ := cfg.SlogLevel(); lvl != slog.LevelInfo {
 		t.Errorf("SlogLevel = %v, quer info", lvl)
 	}
@@ -104,6 +107,15 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "HEARTBEAT_URL": "https://hc-ping.com/abc"})); err != nil || cfg.HeartbeatURL == "" {
 		t.Errorf("HEARTBEAT_URL válida: %v", err)
+	}
+	for k, v := range map[string]string{"DASHBOARD_TOKEN": "curto", "DASHBOARD_URL": "127.0.0.1:8080/painel"} {
+		if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, k: v})); err == nil || !strings.Contains(err.Error(), k) {
+			t.Errorf("%s=%q deveria falhar: %v", k, v, err)
+		}
+	}
+	if cfg, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "DASHBOARD_ENABLED": "true",
+		"DASHBOARD_TOKEN": strings.Repeat("a", 32), "DASHBOARD_URL": "http://localhost:9000/"})); err != nil || !cfg.DashboardEnabled {
+		t.Errorf("painel válido: %v", err)
 	}
 	if _, err := LoadFrom(base(map[string]string{"DATABASE_URL": testDB, "RECURRING_AT": "25:00"})); err == nil {
 		t.Error("RECURRING_AT inválido deveria falhar")

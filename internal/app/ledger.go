@@ -100,6 +100,7 @@ type LedgerStore interface {
 	QueryStore
 	BudgetStore
 	RecurrenceStore
+	DashboardStore
 }
 
 // Ledger registra e consulta lançamentos.

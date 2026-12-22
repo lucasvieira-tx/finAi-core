@@ -7,8 +7,12 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 ## [Não lançado]
 
 ### Adicionado
-- ADR 0018 (painel financeiro local no navegador), proposta, e plano da Fase 10
+- ADR 0018 (painel financeiro local no navegador), aceita, e plano da Fase 10
   ([0045](docs/changes/0045-fase-10-plano.md))
+- Painel local: `/painel` no bot manda o link; aba Visão geral com KPIs (sobra, taxa de poupança,
+  patrimônio, reserva, comprometido), patrimônio por conta e filtros; token que vira cookie,
+  checagem de `Host` e CSP estrita. `DASHBOARD_ENABLED`/`DASHBOARD_TOKEN`/`DASHBOARD_URL`
+  ([0046](docs/changes/0046-fase-10-base.md))
 
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,
