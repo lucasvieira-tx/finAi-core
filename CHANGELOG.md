@@ -16,6 +16,8 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Painel: gráficos em SVG próprio (receitas × despesas, patrimônio, fixo × variável, categorias
   com a média) e a aba Para onde vai, com tendência por categoria, mapa de calor por dia,
   maiores gastos e onde você mais gasta ([0047](docs/changes/0047-fase-10-graficos.md))
+- Painel: aba Compromissos com faturas, parcelas futuras, contas dos próximos 30 dias e o saldo
+  previsto ([0048](docs/changes/0048-fase-10-compromissos.md))
 
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,

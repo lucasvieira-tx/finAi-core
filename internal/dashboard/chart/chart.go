@@ -167,7 +167,7 @@ func bar(x0, x1, y, h float64) string {
 type svg struct{ strings.Builder }
 
 func (s *svg) open(w, h int, label string, class ...string) {
-	s.pf(`<svg class="chart%s" viewBox="0 0 %d %d" role="img" aria-label="%s" xmlns="http://www.w3.org/2000/svg">`, strings.Join(append([]string{""}, class...), " "), w, h, esc(label))
+	s.pf(`<svg class="chart%s" viewBox="0 0 %d %d" role="img" aria-label="%s" xmlns="http://www.w3.org/2000/svg">`, classes(class), w, h, esc(label))
 }
 
 func (s *svg) close() template.HTML {
@@ -227,7 +227,7 @@ func (c Columns) SVG() template.HTML {
 	y := func(v int64) float64 { return base - float64(v)/float64(hi)*(base-padTop) }
 
 	var s svg
-	s.open(w, h, c.Label)
+	s.open(w, h, c.Label, wide(w))
 	s.yAxis(0, hi, step, y, w)
 	band := float64(w-padLeft-padRight) / float64(max(n, 1))
 	groups := len(c.Series)
@@ -310,7 +310,7 @@ func (l Line) SVG() template.HTML {
 	slot := max(l.Slot, 1)
 
 	var s svg
-	s.open(w, h, l.Label)
+	s.open(w, h, l.Label, wide(w))
 	s.yAxis(lo, hi, step, y, w)
 	var pts strings.Builder
 	for i, v := range l.Values {
@@ -431,3 +431,21 @@ func Sparkline(label string, values []int64) template.HTML {
 func (s *svg) put(t string) { _, _ = s.WriteString(t) }
 
 func (s *svg) pf(format string, a ...any) { _, _ = fmt.Fprintf(&s.Builder, format, a...) }
+
+// wide marca os gráficos largos (ocupam o cartão inteiro); no celular rolam mais.
+func wide(w int) string {
+	if w >= 1000 {
+		return "wide"
+	}
+	return ""
+}
+
+func classes(extra []string) string {
+	var b strings.Builder
+	for _, c := range extra {
+		if c != "" {
+			b.WriteString(" " + c)
+		}
+	}
+	return b.String()
+}

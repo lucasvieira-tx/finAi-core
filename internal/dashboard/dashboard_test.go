@@ -229,3 +229,32 @@ func TestSpending(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitments(t *testing.T) {
+	h, src := newHandler(t)
+	d := sample()
+	day := func(dd int) time.Time { return time.Date(2026, 11, dd, 0, 0, 0, 0, sp) }
+	d.Commitments.Bills = []app.BillDue{{Account: "Nubank", Due: day(25), Closing: day(18), Cents: 157000}}
+	d.Commitments.Recurring = []app.RecurrenceDue{
+		{Recurrence: app.Recurrence{Kind: app.KindExpense, AmountCents: 280000, Description: "Aluguel", Category: "Moradia"}, On: day(28)},
+		{Recurrence: app.Recurrence{Kind: app.KindIncome, AmountCents: 1000000, Description: "Salário", Category: "Salário"}, On: day(30)},
+	}
+	d.Commitments.Parcels = []app.MonthParcels{{Month: day(1), Cents: 35900, Count: 1}, {Month: day(1).AddDate(0, 1, 0), Cents: 35900, Count: 1}}
+	for i := range 31 {
+		d.Commitments.Projection = append(d.Commitments.Projection, app.ProjectionDay{Day: day(20).AddDate(0, 0, i), Cents: 500000 - int64(i)*10000})
+	}
+	src.d = d
+	w := get(h, "GET", "/painel/compromissos", "127.0.0.1:8080", token)
+	if w.Code != 200 {
+		t.Fatalf("código %d: %s", w.Code, w.Body)
+	}
+	body := w.Body.String()
+	for _, want := range []string{
+		"Saldo previsto", "R$ 2.000,00</strong> em 20/12", "fechada, a pagar", "+R$ 10.000,00", "Aluguel",
+		"2 parcelas ainda vão cair", "R$ 718,00", "34% <span class=\"unit\">da renda",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("falta %q", want)
+		}
+	}
+}

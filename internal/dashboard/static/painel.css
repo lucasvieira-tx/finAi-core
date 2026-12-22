@@ -94,6 +94,9 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem 2rem; }
 .delta .vs { color: var(--ink-2); }
 
 .card { margin-bottom: 1rem; overflow-x: auto; }
+.note { font-size: .85rem; color: var(--ink-2); }
+.card > p.note.after { margin: .6rem 0 0; }
+.context-note { margin: -.5rem 0 1rem; }
 .card > p.note { font-size: .85rem; color: var(--ink-2); margin: -.4rem 0 .75rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 1rem; }
 .table { width: 100%; border-collapse: collapse; font-size: .92rem; }
@@ -116,6 +119,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem 2rem; }
   .kpi .value { font-size: 1.15rem; }
   .chart { min-width: 600px; }
   .chart.hbars { min-width: 480px; }
+  .chart.wide { min-width: 820px; }
   .opt { display: none; }
   .card { padding: .75rem; }
 }

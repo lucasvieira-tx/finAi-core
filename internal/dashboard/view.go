@@ -30,6 +30,7 @@ type tab struct {
 var tabs = []tab{
 	{Path: "", Name: "Visão geral", Short: "Geral", tmpl: "overview"},
 	{Path: "/gastos", Name: "Para onde vai", Short: "Gastos", tmpl: "spending"},
+	{Path: "/compromissos", Name: "Compromissos", Short: "Futuro", tmpl: "commitments"},
 }
 
 // Query são os filtros da URL (?mes=2026-11&conta=3&cat=7).

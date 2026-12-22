@@ -104,3 +104,44 @@ func (p page) HeatTop() int64 {
 	}
 	return top
 }
+
+// ParcelChart: parcelas futuras por mês.
+func (p page) ParcelChart() template.HTML {
+	var x, long []string
+	var v []int64
+	for _, m := range p.D.Commitments.Parcels {
+		x, long, v = append(x, monthShort(m.Month)), append(long, monthLabel(m.Month)), append(v, m.Cents)
+	}
+	return chart.Columns{Label: "Parcelas que ainda vão cair, por mês", X: x, XLong: long,
+		Series: []chart.Series{{Name: "Parcelas", Slot: 1, Values: v}}, Width: 1100, Height: 260}.SVG()
+}
+
+// ProjectionChart: saldo previsto das contas (sem cartões) nos próximos 30 dias.
+func (p page) ProjectionChart() template.HTML {
+	var x, long []string
+	var v []int64
+	for _, d := range p.D.Commitments.Projection {
+		x, long, v = append(x, d.Day.Format("02/01")), append(long, d.Day.Format("02/01/2006")), append(v, d.Cents)
+	}
+	return chart.Line{Label: "Saldo previsto nos próximos 30 dias", X: x, XLong: long, Values: v, Slot: 1, Every: 5, Width: 1100, Height: 260}.SVG()
+}
+
+// LowestProjection é o dia de menor saldo previsto.
+func (p page) LowestProjection() app.ProjectionDay {
+	var low app.ProjectionDay
+	for i, d := range p.D.Commitments.Projection {
+		if i == 0 || d.Cents < low.Cents {
+			low = d
+		}
+	}
+	return low
+}
+
+// ParcelTotal é a soma das parcelas futuras mostradas.
+func (p page) ParcelTotal() app.MonthParcels {
+	var t app.MonthParcels
+	for _, m := range p.D.Commitments.Parcels {
+		t.Cents, t.Count = t.Cents+m.Cents, t.Count+m.Count
+	}
+	return t
+}
