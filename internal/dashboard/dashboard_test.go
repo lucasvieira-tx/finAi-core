@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lucasvieira-tx/finAi-core/internal/ai"
 	"github.com/lucasvieira-tx/finAi-core/internal/app"
 	"github.com/lucasvieira-tx/finAi-core/internal/dashboard"
 )
@@ -22,10 +23,24 @@ var sp = func() *time.Location {
 
 // fakeSource devolve um painel fixo e guarda a última consulta.
 type fakeSource struct {
-	now  time.Time
-	d    app.Dashboard
-	last app.DashboardQuery
-	err  error
+	now     time.Time
+	d       app.Dashboard
+	last    app.DashboardQuery
+	err     error
+	txs     []app.TxView
+	filter  app.Filter
+	page    int
+	reports int
+}
+
+func (f *fakeSource) Find(_ context.Context, fl app.Filter, page, size int) ([]app.TxView, bool, error) {
+	f.filter, f.page = fl, page
+	return f.txs, len(f.txs) >= size, nil
+}
+
+func (f *fakeSource) Report(_ context.Context, p app.Period) (app.Report, error) {
+	f.reports++
+	return app.Report{Period: p, Income: app.Totals{Cents: 1000000}, Expense: app.Totals{Cents: 800000}}, nil
 }
 
 func (f *fakeSource) Dashboard(_ context.Context, q app.DashboardQuery) (app.Dashboard, error) {
@@ -286,5 +301,122 @@ func TestAttentionTab(t *testing.T) {
 	body = get(h, "GET", "/painel/atencao?mes=2026-11", "127.0.0.1:8080", token).Body.String()
 	if !strings.Contains(body, "Nada fora do normal") {
 		t.Error("sem pontos")
+	}
+}
+
+func TestTransactions(t *testing.T) {
+	h, src := newHandler(t)
+	src.txs = []app.TxView{
+		{Kind: app.KindExpense, AmountCents: 4590, Description: "Netflix <x>", Category: "Assinaturas", CategoryID: 9, Account: "Nubank", OccurredAt: time.Date(2026, 11, 19, 8, 0, 0, 0, sp)},
+		{Kind: app.KindIncome, AmountCents: 1000000, Description: "Salário", Category: "Salário", Account: "Inter", OccurredAt: time.Date(2026, 11, 5, 8, 0, 0, 0, sp)},
+		{Kind: app.KindTransfer, AmountCents: 50000, Description: "Pagamento", Account: "Inter", ToAccount: "Nubank", OccurredAt: time.Date(2026, 11, 10, 8, 0, 0, 0, sp)},
+	}
+	w := get(h, "GET", "/painel/lancamentos?mes=2026-11&cat=9&conta=2&q=+netflix++&tipo=despesa&pag=2", "127.0.0.1:8080", token)
+	if w.Code != 200 {
+		t.Fatalf("código %d: %s", w.Code, w.Body)
+	}
+	if f := src.filter; f.Text != "netflix" || f.Kind != app.KindExpense || f.CategoryID != 9 || f.AccountID != 2 || src.page != 1 ||
+		!f.Period.From.Equal(time.Date(2026, 11, 1, 0, 0, 0, 0, sp)) {
+		t.Errorf("filtro: %+v página %d", f, src.page)
+	}
+	body := w.Body.String()
+	for _, want := range []string{
+		"Netflix &lt;x&gt;", "−R$ 45,90", "+R$ 10.000,00", "Inter → Nubank", `value="netflix"`, `<option value="despesa" selected>`,
+		"← Anteriores", "página 2",
+		`href="/painel/lancamentos?cat=9&amp;conta=2&amp;mes=2026-11&amp;q=netflix&amp;tipo=despesa"`, // categoria do lançamento
+		`href="/painel/gastos?cat=9&amp;conta=2&amp;mes=2026-11"`,                                     // outra aba: sem texto, tipo nem página
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("falta %q", want)
+		}
+	}
+	// texto longo demais é ignorado
+	get(h, "GET", "/painel/lancamentos?q="+strings.Repeat("a", 41), "127.0.0.1:8080", token)
+	if src.filter.Text != "" {
+		t.Errorf("texto longo: %q", src.filter.Text)
+	}
+}
+
+type fakeAI struct {
+	calls int
+	err   error
+}
+
+func (f *fakeAI) Structured(_ context.Context, _ ai.Request, out any) error {
+	f.calls++
+	if f.err != nil {
+		return f.err
+	}
+	p := out.(*struct {
+		Insights []string `json:"insights"`
+	})
+	p.Insights = []string{"Você gastou menos <b> que a média."}
+	return nil
+}
+
+func TestComments(t *testing.T) {
+	src := &fakeSource{now: time.Date(2026, 11, 20, 15, 0, 0, 0, sp), d: sample()}
+	fai := &fakeAI{}
+	h, err := dashboard.New(src, dashboard.Options{Token: token, AI: fai})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := get(h, "GET", "/painel?mes=2026-10", "127.0.0.1:8080", token).Body.String()
+	i := strings.Index(body, `name="csrf" value="`)
+	if i < 0 || fai.calls != 0 || !strings.Contains(body, "Gerar comentários") {
+		t.Fatalf("formulário ou chamada ao abrir: %d", fai.calls)
+	}
+	csrf := body[i+19 : i+19+64]
+
+	post := func(form, site, origin string) *httptest.ResponseRecorder {
+		r := httptest.NewRequestWithContext(context.Background(), "POST", "/painel/comentarios", strings.NewReader(form))
+		r.Host = "127.0.0.1:8080"
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if site != "" {
+			r.Header.Set("Sec-Fetch-Site", site)
+		}
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		r.AddCookie(&http.Cookie{Name: "finai_painel", Value: token})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	for _, c := range []struct{ form, site, origin string }{
+		{"mes=2026-10&csrf=" + csrf, "cross-site", ""},
+		{"mes=2026-10&csrf=" + csrf, "", ""},
+		{"mes=2026-10&csrf=errado", "same-origin", ""},
+		{"mes=2026-10&csrf=" + csrf, "same-origin", "http://evil.example"},
+	} {
+		if w := post(c.form, c.site, c.origin); w.Code != 403 {
+			t.Errorf("%+v: %d", c, w.Code)
+		}
+	}
+	if fai.calls != 0 {
+		t.Fatal("chamou a IA sem passar nas proteções")
+	}
+	w := post("mes=2026-10&csrf="+csrf, "same-origin", "http://127.0.0.1:8080")
+	if w.Code != 303 || w.Header().Get("Location") != "/painel?mes=2026-10#comentarios" || fai.calls != 1 || src.reports != 1 {
+		t.Fatalf("POST: %d %q calls=%d", w.Code, w.Header().Get("Location"), fai.calls)
+	}
+	body = get(h, "GET", "/painel?mes=2026-10", "127.0.0.1:8080", token).Body.String()
+	if !strings.Contains(body, "Você gastou menos &lt;b&gt; que a média.") || !strings.Contains(body, "Gerar de novo") || fai.calls != 1 {
+		t.Error("comentário guardado")
+	}
+	// outro mês não tem; erro da IA vira mensagem
+	fai.err = ai.ErrBudgetExceeded
+	post("mes=2026-09&csrf="+csrf, "same-origin", "")
+	body = get(h, "GET", "/painel?mes=2026-09", "127.0.0.1:8080", token).Body.String()
+	if !strings.Contains(body, "teto mensal da IA") {
+		t.Error("erro da IA")
+	}
+	// sem IA: sem formulário e POST recusado
+	h2, _ := newHandler(t)
+	if strings.Contains(get(h2, "GET", "/painel", "127.0.0.1:8080", token).Body.String(), "Gerar comentários") {
+		t.Error("botão sem IA")
+	}
+	if w := get(h2, "POST", "/painel/comentarios", "127.0.0.1:8080", token); w.Code != 405 {
+		t.Errorf("POST sem IA: %d", w.Code)
 	}
 }

@@ -28,8 +28,16 @@
   <label>Categoria
     <select name="cat"><option value="">Todas</option>{{range .Categories}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
   </label>
+  {{if eq .Tab.Path "/lancamentos"}}
+  <label>Tipo
+    <select name="tipo"><option value="">Todos</option><option value="despesa"{{if eq .Q.Kind "expense"}} selected{{end}}>Despesas</option><option value="receita"{{if eq .Q.Kind "income"}} selected{{end}}>Receitas</option><option value="transferencia"{{if eq .Q.Kind "transfer"}} selected{{end}}>Transferências</option></select>
+  </label>
+  <label>Descrição contém
+    <input type="search" name="q" value="{{.Q.Text}}" maxlength="40" placeholder="ex.: uber">
+  </label>
+  {{end}}
   <button type="submit">Aplicar</button>
-  {{if or .Q.Account .Q.Category}}<a class="clear" href="{{.Clear}}">Limpar filtros</a>{{end}}
+  {{if or .Q.Account .Q.Category .Q.Text .Q.Kind}}<a class="clear" href="{{.Clear}}">Limpar filtros</a>{{end}}
 </form>
 {{end}}
 <main>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/lucasvieira-tx/finAi-core/internal/domain/money"
@@ -310,13 +311,15 @@ func firstOfMonthIn(t time.Time, loc *time.Location) time.Time {
 	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, loc)
 }
 
-// searchText é o trecho de busca de uma descrição (as primeiras palavras, até MaxQueryText).
+// searchText é o trecho de busca de uma descrição para a aba Lançamentos: a primeira palavra
+// com 3 letras ou mais, sem acentos ("NETFLIX.COM 123" → "netflix").
 func searchText(desc string) string {
-	r := []rune(placeKey(desc))
-	if len(r) > MaxQueryText {
-		r = r[:MaxQueryText]
+	for _, w := range strings.Fields(placeKey(desc)) {
+		if r := []rune(w); len(r) >= 3 {
+			return string(r[:min(len(r), MaxQueryText)])
+		}
 	}
-	return string(r)
+	return ""
 }
 
 var monthsPT = [...]string{"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"}

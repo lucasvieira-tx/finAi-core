@@ -68,8 +68,8 @@ func (p page) CategoryChart() template.HTML {
 		}
 		b := chart.Bar{Label: c.Name, Value: c.Cents, Ref: c.AvgCents,
 			Title: fmt.Sprintf("%s: %s no mês · média de 3 meses %s", c.Name, money.Format(c.Cents), money.Format(c.AvgCents))}
-		if !p.File && c.ID != 0 && p.Q.Category == 0 {
-			b.Link = p.With(p.Tab.Path, "cat", c.ID)
+		if !p.File && c.ID != 0 {
+			b.Link = p.TxLink("cat", c.ID)
 		}
 		bars = append(bars, b)
 	}
@@ -170,8 +170,17 @@ func (p page) AttnLink(a app.Attention) string {
 	switch {
 	case a.Tab == "compromissos":
 		return p.Link("/compromissos")
-	case a.CategoryID != 0:
+	case a.Rule == "categoria" && a.CategoryID != 0:
 		return p.With("/gastos", "cat", a.CategoryID)
+	case a.CategoryID != 0 || a.Text != "":
+		v := p.Q.base().values()
+		if a.CategoryID != 0 {
+			v.Set("cat", fmt.Sprint(a.CategoryID))
+		}
+		if a.Text != "" {
+			v.Set("q", a.Text)
+		}
+		return Prefix + "/lancamentos?" + v.Encode()
 	}
 	return ""
 }

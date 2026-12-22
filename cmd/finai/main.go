@@ -154,7 +154,11 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 	var panel *dashboard.Handler
 	if cfg.DashboardEnabled {
 		var err error
-		if panel, err = dashboard.New(ledger, dashboard.Options{Token: cfg.DashboardToken, Log: log}); err != nil {
+		opts := dashboard.Options{Token: cfg.DashboardToken, Log: log}
+		if cfg.AIEnabled() {
+			opts.AI = aiClient // "Gerar comentários" (ADR 0018 §5); sem IA, o botão não aparece
+		}
+		if panel, err = dashboard.New(ledger, opts); err != nil {
 			return err
 		}
 		telegram.RegisterDashboard(dispatcher, telegram.DashboardOptions{

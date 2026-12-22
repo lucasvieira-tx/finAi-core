@@ -32,6 +32,7 @@ var tabs = []tab{
 	{Path: "/gastos", Name: "Para onde vai", Short: "Gastos", tmpl: "spending"},
 	{Path: "/compromissos", Name: "Compromissos", Short: "Futuro", tmpl: "commitments"},
 	{Path: "/atencao", Name: "Atenção", Short: "Atenção", tmpl: "attention"},
+	{Path: "/lancamentos", Name: "Lançamentos", Short: "Lista", tmpl: "transactions"},
 }
 
 // Query são os filtros da URL (?mes=2026-11&conta=3&cat=7).
@@ -39,6 +40,10 @@ type Query struct {
 	Month    time.Time // dia 1, no fuso
 	Account  int64
 	Category int64
+	// Só na aba Lançamentos:
+	Text string   // trecho da descrição
+	Kind app.Kind // "" = todos
+	Page int      // a partir de 0
 }
 
 func (q Query) values() url.Values {
@@ -50,8 +55,22 @@ func (q Query) values() url.Values {
 	if q.Category != 0 {
 		v.Set("cat", strconv.FormatInt(q.Category, 10))
 	}
+	if q.Text != "" {
+		v.Set("q", q.Text)
+	}
+	if q.Kind != "" {
+		v.Set("tipo", kindParam[q.Kind])
+	}
+	if q.Page > 0 {
+		v.Set("pag", strconv.Itoa(q.Page+1))
+	}
 	return v
 }
+
+var kindParam = map[app.Kind]string{app.KindExpense: "despesa", app.KindIncome: "receita", app.KindTransfer: "transferencia"}
+
+// base são só os filtros que valem em todas as abas.
+func (q Query) base() Query { return Query{Month: q.Month, Account: q.Account, Category: q.Category} }
 
 // parseQuery lê os filtros; valores inválidos voltam ao padrão (mês atual, todas).
 func parseQuery(v url.Values, now time.Time, loc *time.Location) Query {
@@ -63,6 +82,17 @@ func parseQuery(v url.Values, now time.Time, loc *time.Location) Query {
 	q.Account, _ = strconv.ParseInt(v.Get("conta"), 10, 64)
 	q.Category, _ = strconv.ParseInt(v.Get("cat"), 10, 64)
 	q.Account, q.Category = max(q.Account, 0), max(q.Category, 0)
+	if t := strings.Join(strings.Fields(v.Get("q")), " "); len([]rune(t)) <= app.MaxQueryText {
+		q.Text = t
+	}
+	for k, name := range kindParam {
+		if v.Get("tipo") == name {
+			q.Kind = k
+		}
+	}
+	if n, err := strconv.Atoi(v.Get("pag")); err == nil && n > 1 && n <= 1000 {
+		q.Page = n - 1
+	}
 	return q
 }
 
@@ -92,6 +122,38 @@ type page struct {
 	Summary    bool // arquivo resumido: sem descrições e contas
 	CSS        template.CSS
 	JS         template.JS
+	// Aba Lançamentos:
+	Txs  []app.TxView
+	More bool
+	// Comentários da IA (Visão geral):
+	CanComment bool
+	CSRF       string
+	Comments   *comments
+}
+
+// TxPage é o tamanho da página da aba Lançamentos.
+const TxPage = 50
+
+// TxLink é a aba Lançamentos com outro filtro (key/val), mantendo os demais.
+func (p page) TxLink(key string, val any) string {
+	v := p.Q.base().values()
+	if p.Tab.Path == "/lancamentos" {
+		v = p.Q.values()
+		v.Del("pag")
+	}
+	if s := fmt.Sprint(val); s == "" || s == "0" {
+		v.Del(key)
+	} else {
+		v.Set(key, s)
+	}
+	return Prefix + "/lancamentos?" + v.Encode()
+}
+
+// PageLink é a página n (a partir de 0) da aba Lançamentos.
+func (p page) PageLink(n int) string {
+	q := p.Q
+	q.Page = n
+	return Prefix + "/lancamentos?" + q.values().Encode()
 }
 
 // Link é o endereço de uma aba com os filtros atuais.
@@ -99,12 +161,16 @@ func (p page) Link(path string) string {
 	if p.File {
 		return "#" + tabID(path)
 	}
-	return Prefix + path + "?" + p.Q.values().Encode()
+	return Prefix + path + "?" + p.Q.base().values().Encode()
 }
 
 // With é o endereço de uma aba com um filtro trocado (key = mes, conta ou cat).
 func (p page) With(path, key string, val any) string {
-	v := p.Q.values()
+	v := p.Q.base().values()
+	if path == p.Tab.Path {
+		v = p.Q.values()
+		v.Del("pag")
+	}
 	s := fmt.Sprint(val)
 	if s == "" || s == "0" {
 		v.Del(key)
@@ -263,7 +329,16 @@ func (h *Handler) build(ctx context.Context, t tab, q Query) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	p := page{Tab: t, Tabs: tabs, Q: q, D: d, Now: now, Loc: loc}
+	p := page{Tab: t, Tabs: tabs, Q: q, D: d, Now: now, Loc: loc, CanComment: h.ai != nil, CSRF: h.csrf}
+	if c, ok := h.monthComments(q.Month); ok {
+		p.Comments = &c
+	}
+	if t.tmpl == "transactions" {
+		f := app.Filter{Period: d.Query.Month, Kind: q.Kind, CategoryID: d.Query.CategoryID, AccountID: d.Query.AccountID, Text: q.Text}
+		if p.Txs, p.More, err = h.src.Find(ctx, f, q.Page, TxPage); err != nil {
+			return page{}, err
+		}
+	}
 	cur := firstDay(now, loc)
 	for i := range MaxMonthsBack + 1 {
 		m := cur.AddDate(0, -i, 0)

@@ -6,7 +6,7 @@
 <section class="card" aria-labelledby="cat-h">
   <h2 id="cat-h">{{if .D.Category}}Subcategorias de {{.D.Category}}{{else}}Categorias{{end}} no mês</h2>
   {{with .CategoryChart}}
-    <p class="note">A barra é o gasto do mês; o traço tracejado, a média dos 3 meses anteriores.{{if and (not $p.File) (not $p.Q.Category)}} Clique numa categoria para ver as subcategorias.{{end}}</p>
+    <p class="note">A barra é o gasto do mês; o traço tracejado, a média dos 3 meses anteriores.{{if not $p.File}} Clique numa barra para ver os lançamentos{{if not $p.Q.Category}}, ou no nome na tabela para ver as subcategorias{{end}}.{{end}}</p>
     {{.}}
   {{else}}<p class="empty">Nenhuma despesa no mês.</p>{{end}}
   {{if .D.Categories}}
@@ -14,7 +14,7 @@
   <thead><tr><th scope="col">Categoria</th><th scope="col" class="num">No mês</th><th scope="col" class="num opt">Mês anterior</th><th scope="col" class="num opt">Média 3 meses</th><th scope="col" class="num">vs. média</th><th scope="col">12 meses</th></tr></thead>
   <tbody>
   {{range .D.Categories}}{{$c := change .Cents .AvgCents false "média de 3 meses:"}}
-  <tr><th scope="row">{{.Name}}</th><td class="num">{{brl .Cents}}</td><td class="num opt">{{brl .PrevCents}}</td><td class="num opt">{{brl .AvgCents}}</td>
+  <tr><th scope="row">{{if and (not $p.File) (not $p.Q.Category) .ID}}<a href="{{$p.With $p.Tab.Path "cat" .ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</th><td class="num">{{brl .Cents}}</td><td class="num opt">{{brl .PrevCents}}</td><td class="num opt">{{brl .AvgCents}}</td>
   <td class="num"><span class="delta {{$c.Class}}">{{or $c.Text "—"}}</span></td><td>{{$p.Spark .}}</td></tr>
   {{end}}
   </tbody>

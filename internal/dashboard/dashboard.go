@@ -6,6 +6,7 @@ package dashboard
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
 	"encoding/hex"
@@ -16,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/lucasvieira-tx/finAi-core/internal/app"
@@ -39,6 +41,8 @@ type Source interface {
 	Dashboard(ctx context.Context, q app.DashboardQuery) (app.Dashboard, error)
 	Accounts(ctx context.Context) ([]app.Account, error)
 	Categories(ctx context.Context, kind app.Kind) ([]app.CategoryInfo, error)
+	Find(ctx context.Context, f app.Filter, page, size int) ([]app.TxView, bool, error)
+	Report(ctx context.Context, p app.Period) (app.Report, error)
 	Now() time.Time
 	Location() *time.Location
 }
@@ -47,6 +51,7 @@ type Source interface {
 type Options struct {
 	Token string // vazio = um aleatório (NewToken)
 	Log   *slog.Logger
+	AI    app.StructuredAI // nil = sem o botão "Gerar comentários"
 }
 
 // Handler serve o painel.
@@ -57,6 +62,11 @@ type Handler struct {
 	mux   *http.ServeMux
 	tmpl  *template.Template
 	posts map[string]bool // os únicos caminhos que aceitam POST
+	ai    app.StructuredAI
+	csrf  string
+
+	mu       sync.Mutex
+	comments map[string]comments // por mês ("2026-11"), em memória
 }
 
 // NewToken gera um token aleatório de 32 bytes (64 caracteres hex).
@@ -81,11 +91,17 @@ func New(src Source, opts Options) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &Handler{src: src, token: opts.Token, log: opts.Log, mux: http.NewServeMux(), tmpl: tmpl, posts: map[string]bool{}}
+	sum := sha256.Sum256([]byte("csrf:" + opts.Token))
+	h := &Handler{src: src, token: opts.Token, log: opts.Log, mux: http.NewServeMux(), tmpl: tmpl, posts: map[string]bool{},
+		ai: opts.AI, csrf: hex.EncodeToString(sum[:]), comments: map[string]comments{}}
 	static, _ := fs.Sub(files, "static")
 	h.mux.Handle("GET "+Prefix+"/static/", http.StripPrefix(Prefix+"/static/", http.FileServerFS(static)))
 	for _, t := range tabs {
 		h.mux.HandleFunc("GET "+Prefix+t.Path, h.page(t))
+	}
+	if h.ai != nil {
+		h.posts[Prefix+"/comentarios"] = true
+		h.mux.HandleFunc("POST "+Prefix+"/comentarios", h.comment)
 	}
 	h.mux.HandleFunc(Prefix+"/", func(w http.ResponseWriter, _ *http.Request) { notFound(w) })
 	return h, nil

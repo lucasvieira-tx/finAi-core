@@ -1,6 +1,7 @@
 {{define "overview"}}{{template "top" .}}
 {{template "kpis" .}}
 {{template "topAttention" .}}
+{{template "comments" .}}
 {{template "evolution" .}}
 {{template "accounts" .}}
 {{template "bottom" .}}{{end}}
@@ -87,3 +88,23 @@
 </section>
 </div>
 {{end}}
+
+{{define "comments"}}{{if or .CanComment .Comments}}
+<section class="card comments" id="comentarios" aria-labelledby="ai-h">
+  <h2 id="ai-h">Comentários da IA</h2>
+  {{with .Comments}}
+    {{if .Lines}}<ul>{{range .Lines}}<li>{{.}}</li>{{end}}</ul>
+    <p class="note after">Gerados em {{.At.Format "02/01 15:04"}} a partir dos totais do mês inteiro (sem descrições nem contas).</p>
+    {{else}}<p class="error">{{.Err}}</p>{{end}}
+  {{else}}
+    <p class="note">A IA comenta os totais do mês (receitas, despesas e categorias), sem ver descrições nem contas. Só gasta quando você pede.</p>
+  {{end}}
+  {{if and .CanComment (not .File)}}
+  <form method="post" action="/painel/comentarios">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="mes" value="{{.Q.Month.Format "2006-01"}}">
+    <button type="submit">{{if .Comments}}Gerar de novo{{else}}Gerar comentários{{end}}</button>
+  </form>
+  {{end}}
+</section>
+{{end}}{{end}}

@@ -21,6 +21,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Painel: aba Atenção (e os 3 principais na Visão geral) com regras fixas: categoria acima da
   média, orçamentos, sobra negativa, reserva, comprometido, recorrência mais cara, gasto fora do
   padrão e possível assinatura não cadastrada ([0049](docs/changes/0049-fase-10-atencao.md))
+- Painel: aba Lançamentos (tipo, descrição, páginas), cliques dos gráficos e dos pontos de atenção
+  levando à lista filtrada e "Gerar comentários" com a IA só quando pedido
+  ([0050](docs/changes/0050-fase-10-detalhes.md))
 
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,
