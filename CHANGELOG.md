@@ -21,6 +21,10 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Revisão da importação pendente: 🏷️ Revisar por categoria (linhas paginadas, trocar uma linha ou
   mover a categoria inteira, cada troca ensina a regra) e 🔁 Repetidos com ➕ para incluir de volta
   uma linha que só parecia repetida ([0042](docs/changes/0042-fase-9-revisao.md))
+- Importação com várias contas: 🔄 transferências entre suas contas (o outro lado de mesmo valor em
+  até 2 dias é reaproveitado; seu nome ou pagamento de fatura viram sugestão), transferências já no
+  bot ficam de fora, 💰 ajuste do saldo inicial pelo saldo final do extrato e parcelas da fatura
+  movidas para o período da fatura ([0043](docs/changes/0043-fase-9-contas.md))
 
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,

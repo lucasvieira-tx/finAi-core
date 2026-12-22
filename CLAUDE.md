@@ -222,6 +222,10 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   Revisão (`imports_review.go`, só pendente): `Groups`/`Group` (categoria exata, páginas de 8),
   `SetLineCategory` e `MoveCategory` (ensinam a regra), `IncludeDuplicate` (só os "parecidos";
   repetidos e não entendidos ficam em memória)
+  Contas (`imports_accounts.go`): `Transfers`/`AcceptTransfer`/`RevertTransfer` (o outro lado
+  confirmado de mesmo valor em ±2 dias vai em `import_merge_id`: sai no confirmar, volta no desfazer),
+  `BalanceCheck`/`AdjustBalance` (saldo final conferido na linha), parcela da fatura movida
+  para o começo da fatura (`shiftParcels`)
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

@@ -88,18 +88,20 @@ type CategoryRule struct {
 }
 
 type Import struct {
-	ID           int64
-	AccountID    int64
-	FileSha256   string
-	PeriodFrom   pgtype.Date
-	PeriodTo     pgtype.Date
-	Status       string
-	LinesTotal   int32
-	LinesSkipped int32
-	LinesFailed  int32
-	CreatedAt    time.Time
-	ConfirmedAt  *time.Time
-	DeletedAt    *time.Time
+	ID                  int64
+	AccountID           int64
+	FileSha256          string
+	PeriodFrom          pgtype.Date
+	PeriodTo            pgtype.Date
+	Status              string
+	LinesTotal          int32
+	LinesSkipped        int32
+	LinesFailed         int32
+	ClosingBalanceCents *int64
+	ClosingBalanceOn    pgtype.Date
+	CreatedAt           time.Time
+	ConfirmedAt         *time.Time
+	DeletedAt           *time.Time
 }
 
 type JobRun struct {
@@ -159,4 +161,5 @@ type Transaction struct {
 	RecurrenceID       *int64
 	ImportID           *int64
 	ImportLineHash     *string
+	ImportMergeID      *int64
 }

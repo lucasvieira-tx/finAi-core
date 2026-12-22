@@ -13,6 +13,9 @@ CREATE TABLE imports (
     lines_total   INTEGER     NOT NULL DEFAULT 0,
     lines_skipped INTEGER     NOT NULL DEFAULT 0,
     lines_failed  INTEGER     NOT NULL DEFAULT 0,
+    -- saldo final impresso no extrato (ADR 0017 §7), para conferir o /saldo depois de importar
+    closing_balance_cents BIGINT,
+    closing_balance_on    DATE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     confirmed_at  TIMESTAMPTZ,
     deleted_at    TIMESTAMPTZ,
@@ -23,6 +26,9 @@ CREATE UNIQUE INDEX imports_file_uq ON imports (file_sha256) WHERE status <> 'ca
 
 ALTER TABLE transactions ADD COLUMN import_id BIGINT REFERENCES imports (id);
 ALTER TABLE transactions ADD COLUMN import_line_hash TEXT;
+-- transferência entre suas contas que reaproveita um lançamento que já estava no bot: ele é
+-- excluído ao confirmar a importação e volta se ela for desfeita
+ALTER TABLE transactions ADD COLUMN import_merge_id BIGINT REFERENCES transactions (id);
 CREATE INDEX transactions_import_idx ON transactions (import_id) WHERE import_id IS NOT NULL;
 CREATE UNIQUE INDEX transactions_import_line_uq ON transactions (account_id, import_line_hash)
     WHERE import_line_hash IS NOT NULL AND deleted_at IS NULL;
@@ -37,6 +43,7 @@ ALTER TABLE transactions ADD CONSTRAINT transactions_source_check
     CHECK (source IN ('command', 'text', 'audio', 'photo', 'recurring'));
 DROP INDEX transactions_import_line_uq;
 DROP INDEX transactions_import_idx;
+ALTER TABLE transactions DROP COLUMN import_merge_id;
 ALTER TABLE transactions DROP COLUMN import_line_hash;
 ALTER TABLE transactions DROP COLUMN import_id;
 DROP TABLE imports;

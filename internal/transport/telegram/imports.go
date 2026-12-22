@@ -60,6 +60,7 @@ const importHelp = "📄 Para importar, mande o PDF do extrato (ou da fatura) co
 type importHandlers struct {
 	im  Importer
 	rv  ImportReviewer
+	ac  ImportAccounts
 	l   Ledger
 	loc *time.Location
 	opt ImportOptions
@@ -69,8 +70,9 @@ type importHandlers struct {
 func RegisterImports(d *Dispatcher, im interface {
 	Importer
 	ImportReviewer
+	ImportAccounts
 }, l Ledger, loc *time.Location, opt ImportOptions) {
-	h := &importHandlers{im: im, rv: im, l: l, loc: loc, opt: opt}
+	h := &importHandlers{im: im, rv: im, ac: im, l: l, loc: loc, opt: opt}
 	d.HandleMedia(MediaFile, h.file)
 	d.HandleCallback(impPrefix, h.callback)
 	d.HandleCommand(Command{Name: "importacoes", Description: "Importações de extrato (PDF): ver e desfazer", Handler: h.list})
@@ -194,6 +196,9 @@ func (h *importHandlers) callback(ctx context.Context, c *Ctx) error {
 	if h.isReviewAction(act) {
 		return h.reviewCallback(ctx, c, act, parts[1:])
 	}
+	if h.isAccountsAction(act) {
+		return h.accountsCallback(ctx, c, act, parts[1:])
+	}
 	id, err := strconv.ParseInt(arg, 10, 64)
 	if err != nil {
 		return Userf("Este botão não está mais disponível.")
@@ -208,8 +213,12 @@ func (h *importHandlers) callback(ctx context.Context, c *Ctx) error {
 		if err != nil {
 			return err
 		}
-		return c.Edit(ctx, Reply{Text: fmt.Sprintf("✅ <b>%s importados</b> em %s (%s).\nVeja o /extrato ou o /relatorio. Para desfazer: /importacoes.",
-			countOf(int(n), "lançamento", "lançamentos"), html.EscapeString(s.AccountName), h.period(s.From, s.To))})
+		extra, buttons, err := h.balanceOffer(ctx, id)
+		if err != nil {
+			return err
+		}
+		return c.Edit(ctx, Reply{Text: fmt.Sprintf("✅ <b>%s importados</b> em %s (%s).\nVeja o /extrato ou o /relatorio. Para desfazer: /importacoes.%s",
+			countOf(int(n), "lançamento", "lançamentos"), html.EscapeString(s.AccountName), h.period(s.From, s.To), extra), Buttons: buttons})
 	case impNo:
 		if err := h.im.Cancel(ctx, id); err != nil {
 			return importError(err, h.opt)
@@ -236,7 +245,7 @@ func (h *importHandlers) callback(ctx context.Context, c *Ctx) error {
 			return importError(err, h.opt)
 		}
 		return c.Edit(ctx, Reply{
-			Text: fmt.Sprintf("↩️ <b>Desfazer a importação?</b>\n%s · %s · %s\n\nTodos os lançamentos dela serão excluídos, inclusive os que você editou depois.",
+			Text: fmt.Sprintf("↩️ <b>Desfazer a importação?</b>\n%s · %s · %s\n\nTodos os lançamentos dela serão excluídos, inclusive os que você editou depois. Os lançamentos que as transferências dela reaproveitaram voltam. Um ajuste do saldo inicial não volta: mude em /contas, se precisar.",
 				html.EscapeString(s.AccountName), h.period(s.From, s.To), countOf(s.Count, "lançamento", "lançamentos")),
 			Buttons: [][]Button{{{Text: "↩️ Sim, desfazer", Data: impID(impUndoOK, id)}, {Text: "◀️ Voltar", Data: impID(impList, 0)}}},
 		})
@@ -376,7 +385,20 @@ func (h *importHandlers) summaryReply(s app.ImportSummary) Reply {
 		}
 		fmt.Fprintf(&b, "\n%s %s · %d · %s", kindIcon(c.Kind), html.EscapeString(name), c.Count, money.Format(c.Cents))
 	}
+	if s.Transfers > 0 {
+		fmt.Fprintf(&b, "\n🔄 Transferências entre suas contas · %d · %s", s.Transfers, money.Format(s.TransferCts))
+	}
 	b.WriteString("\n")
+	if s.TransferHints > 0 {
+		what := "linhas parecem transferências"
+		if s.TransferHints == 1 {
+			what = "linha parece transferência"
+		}
+		fmt.Fprintf(&b, "\n🔄 %d %s entre suas contas", s.TransferHints, what)
+	}
+	if s.Closing != nil {
+		fmt.Fprintf(&b, "\n💰 Saldo final do extrato: %s em %s", money.Format(*s.Closing), s.ClosingOn.Format("02/01"))
+	}
 	if s.Skipped > 0 {
 		fmt.Fprintf(&b, "\n🔁 %s já %s no bot (ficaram de fora)", countOf(s.Skipped, "lançamento", "lançamentos"), verb(s.Skipped))
 	}
@@ -390,6 +412,9 @@ func (h *importHandlers) summaryReply(s app.ImportSummary) Reply {
 	text += "\n\nNada entra no saldo até você confirmar."
 	rows := [][]Button{{{Text: "✅ Importar tudo", Data: impID(impOK, s.ID)}, {Text: "🏷️ Revisar por categoria", Data: impID(impReview, s.ID)}}}
 	var extra []Button
+	if s.TransferHints > 0 || s.Transfers > 0 {
+		rows = append(rows, []Button{{Text: fmt.Sprintf("🔄 Transferências (%d)", s.TransferHints+s.Transfers), Data: impID(impTransfers, s.ID)}})
+	}
 	if n := pendingDuplicates(s.Duplicates); n > 0 {
 		extra = append(extra, Button{Text: fmt.Sprintf("🔁 Repetidos (%d)", n), Data: impID(impDups, s.ID)})
 	}

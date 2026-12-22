@@ -72,6 +72,7 @@ type ImportStore interface {
 	ExistingImportLineHashes(ctx context.Context, arg sqlcgen.ExistingImportLineHashesParams) ([]string, error)
 	ImportCategoryTotals(ctx context.Context, importID *int64) ([]sqlcgen.ImportCategoryTotalsRow, error)
 	importReviewStore
+	importAccountsStore
 }
 
 // ImporterOptions configura o Importer.
@@ -280,18 +281,23 @@ type ImportCategory struct {
 
 // ImportSummary é o resumo de uma importação.
 type ImportSummary struct {
-	ID          int64 // 0: nada a importar (tudo repetido ou não entendido)
-	Status      string
-	AccountName string
-	From, To    time.Time // dias (meia-noite no fuso)
-	Count       int
-	ExpenseCts  int64
-	IncomeCts   int64
-	Categories  []ImportCategory
-	Skipped     int               // já estavam no bot
-	FailedCount int               // não entendidas
-	Failed      []statement.Line  // as não entendidas (se ainda em memória)
-	Duplicates  []ImportDuplicate // as repetidas (se ainda em memória)
+	ID            int64 // 0: nada a importar (tudo repetido ou não entendido)
+	Status        string
+	AccountName   string
+	From, To      time.Time // dias (meia-noite no fuso)
+	Count         int
+	ExpenseCts    int64
+	IncomeCts     int64
+	Categories    []ImportCategory
+	Skipped       int               // já estavam no bot
+	FailedCount   int               // não entendidas
+	Failed        []statement.Line  // as não entendidas (se ainda em memória)
+	Duplicates    []ImportDuplicate // as repetidas (se ainda em memória)
+	Transfers     int               // linhas que viraram transferência entre suas contas
+	TransferCts   int64
+	TransferHints int       // linhas que parecem transferência (só pendente)
+	Closing       *int64    // saldo final impresso no extrato (nil se não tem)
+	ClosingOn     time.Time // dia desse saldo
 }
 
 // importItem é um movimento devolvido pela IA. Valor e data vêm como texto (nada de float).
@@ -302,23 +308,27 @@ type importItem struct {
 	Kind        string `json:"kind"`
 	Description string `json:"description"`
 	CategoryTag string `json:"category_tag"`
+	Installment string `json:"installment"` // "3/10" numa fatura; "" se não for parcela
 }
 
 type importExtraction struct {
-	Movements []importItem `json:"movements"`
+	Movements          []importItem `json:"movements"`
+	ClosingBalance     string       `json:"closing_balance"`      // "" se o bloco não tem o saldo final
+	ClosingBalanceLine int          `json:"closing_balance_line"` // linha onde ele está
+	ClosingBalanceDate string       `json:"closing_balance_date"` // AAAA-MM-DD ou ""
 }
 
 var importSchema = map[string]any{
 	"type":                 "object",
 	"additionalProperties": false,
-	"required":             []string{"movements"},
+	"required":             []string{"movements", "closing_balance", "closing_balance_line", "closing_balance_date"},
 	"properties": map[string]any{
 		"movements": map[string]any{
 			"type": "array",
 			"items": map[string]any{
 				"type":                 "object",
 				"additionalProperties": false,
-				"required":             []string{"line", "date", "amount", "kind", "description", "category_tag"},
+				"required":             []string{"line", "date", "amount", "kind", "description", "category_tag", "installment"},
 				"properties": map[string]any{
 					"line":         map[string]any{"type": "integer", "description": "o número da linha (o n de L<n>)"},
 					"date":         map[string]any{"type": "string", "description": "AAAA-MM-DD"},
@@ -326,9 +336,13 @@ var importSchema = map[string]any{
 					"kind":         map[string]any{"type": "string", "enum": []string{"expense", "income"}},
 					"description":  map[string]any{"type": "string"},
 					"category_tag": map[string]any{"type": "string"},
+					"installment":  map[string]any{"type": "string", "description": "a parcela como impressa, ex.: 3/10; vazio se não for parcela"},
 				},
 			},
 		},
+		"closing_balance":      map[string]any{"type": "string", "description": "o saldo final do extrato como impresso, com - se negativo; vazio se não estiver neste bloco"},
+		"closing_balance_line": map[string]any{"type": "integer", "description": "a linha do saldo final; 0 se vazio"},
+		"closing_balance_date": map[string]any{"type": "string", "description": "AAAA-MM-DD do saldo final; vazio se não souber"},
 	},
 }
 
@@ -349,6 +363,7 @@ func (im *Importer) Categorize(ctx context.Context, key string) (ImportSummary, 
 
 	lines := d.Statement.Lines
 	got := map[int]importItem{}
+	var closing *closingBalance
 	for start := 0; start < len(lines); start += importChunkLines {
 		end := min(start+importChunkLines, len(lines))
 		var ex importExtraction
@@ -363,6 +378,9 @@ func (im *Importer) Categorize(ctx context.Context, key string) (ImportSummary, 
 		}, &ex)
 		if err != nil {
 			return ImportSummary{}, err
+		}
+		if c, ok := im.closingFrom(d, ex); ok {
+			closing = &c // o último bloco que tem o saldo vence
 		}
 		for _, it := range ex.Movements {
 			// só as linhas deste bloco (o contexto não conta) e cada linha uma vez
@@ -405,7 +423,18 @@ func (im *Importer) Categorize(ctx context.Context, key string) (ImportSummary, 
 			AccountID: d.Account.ID, CategoryID: r.categoryID, ImportLineHash: &h,
 		}
 	}
+	var closingCents *int64
+	var closingOn pgtype.Date
+	if closing != nil && !d.Account.IsCard() {
+		closingCents = &closing.cents
+		day := closing.day
+		if day.IsZero() || day.Before(from) {
+			day = to
+		}
+		closingOn = pgtype.Date{Time: dateOnly(day), Valid: true}
+	}
 	imp, err := im.store.CreateImportWithTransactions(ctx, sqlcgen.CreateImportParams{
+		ClosingBalanceCents: closingCents, ClosingBalanceOn: closingOn,
 		AccountID: d.Account.ID, FileSha256: d.SHA256,
 		PeriodFrom: pgtype.Date{Time: dateOnly(from), Valid: true}, PeriodTo: pgtype.Date{Time: dateOnly(to), Valid: true},
 		LinesTotal: int32(len(d.Statement.Lines)), LinesSkipped: int32(skipped), LinesFailed: int32(len(failed)), //nolint:gosec // ≤ MaxLines
@@ -437,6 +466,7 @@ type importRow struct {
 	categoryID *int64
 	hash       string
 	accountID  int64 // só nos repetidos guardados
+	parcel     int   // número da parcela numa fatura (0 se não for)
 }
 
 // reSkipLine: linhas com valor que normalmente não são movimento (a IA as ignora com razão).
@@ -475,7 +505,11 @@ func (im *Importer) validateItems(ctx context.Context, d ImportDraft, got map[in
 		if err != nil {
 			return nil, nil, err
 		}
-		rows = append(rows, importRow{line: l, day: day, kind: kind, cents: cents, desc: desc, categoryID: catID})
+		rows = append(rows, importRow{line: l, day: day, kind: kind, cents: cents, desc: desc, categoryID: catID,
+			parcel: parcelIn(it.Installment, l.Text)})
+	}
+	if d.Account.IsCard() {
+		shiftParcels(rows, *d.Account, im.loc)
 	}
 
 	// marca de cada linha: conta + dia + tipo + valor + descrição + ordem entre as iguais
@@ -544,6 +578,11 @@ func (im *Importer) dedupe(ctx context.Context, accountID int64, rows []importRo
 				break
 			}
 		}
+		if !match {
+			if match, err = im.knownTransfer(ctx, accountID, r, used); err != nil {
+				return nil, nil, err
+			}
+		}
 		if match {
 			dups = append(dups, importDuplicate(r, true))
 			continue
@@ -569,9 +608,18 @@ func (im *Importer) Summary(ctx context.Context, id int64) (ImportSummary, error
 	s := ImportSummary{
 		ID: imp.ID, Status: imp.Status, AccountName: imp.AccountName,
 		From: localDate(imp.PeriodFrom, im.loc), To: localDate(imp.PeriodTo, im.loc),
-		Skipped: int(imp.LinesSkipped), FailedCount: int(imp.LinesFailed),
+		Skipped: int(imp.LinesSkipped), FailedCount: int(imp.LinesFailed), Closing: imp.ClosingBalanceCents,
+	}
+	if imp.ClosingBalanceOn.Valid {
+		s.ClosingOn = localDate(imp.ClosingBalanceOn, im.loc)
 	}
 	for _, t := range totals {
+		if Kind(t.Kind) == KindTransfer {
+			s.Transfers += int(t.TxCount)
+			s.TransferCts += t.TotalCents
+			s.Count += int(t.TxCount)
+			continue
+		}
 		c := ImportCategory{Kind: Kind(t.Kind), Name: t.CategoryName, Count: int(t.TxCount), Cents: t.TotalCents}
 		s.Categories = append(s.Categories, c)
 		s.Count += c.Count
@@ -580,6 +628,13 @@ func (im *Importer) Summary(ctx context.Context, id int64) (ImportSummary, error
 		} else {
 			s.ExpenseCts += c.Cents
 		}
+	}
+	if s.Status == "pending" {
+		sugs, err := im.suggestTransfers(ctx, id, imp.AccountID)
+		if err != nil {
+			return ImportSummary{}, err
+		}
+		s.TransferHints = len(sugs)
 	}
 	im.mu.Lock()
 	s.Failed = im.failed[id]
@@ -673,10 +728,14 @@ Devolva em movements um item por movimento de dinheiro, na ordem das linhas:
 - description: curta (até 60 caracteres), o estabelecimento ou o que foi, sem data e sem valor. Mantenha as marcas como estão.
 - category_tag: a tag de uma categoria da lista do mesmo tipo. Prefira a subcategoria mais específica; se nenhuma servir, "outros".
 
-Não devolva: saldos (anterior, do dia, final, disponível), totais, limites, cabeçalhos, linhas só com data e linhas marcadas como contexto.
+- installment: numa compra parcelada, a parcela como impressa ("3/10"); senão "".
+
+Não devolva em movements: saldos (anterior, do dia, final, disponível), totais, limites, cabeçalhos, linhas só com data e linhas marcadas como contexto.
+
+closing_balance: se o bloco tiver o saldo final da conta (o último "saldo" do período, não o saldo anterior nem o disponível com limite), o valor como impresso, com "-" na frente se for negativo; em closing_balance_line, a linha dele; em closing_balance_date, a data dele. Senão "", 0 e "".
 `, now.Format("2006-01-02"), accountKindPT[acc.Type])
 	if acc.IsCard() {
-		b.WriteString(`É uma fatura de cartão de crédito: compras e tarifas são "expense"; estornos e créditos são "income"; "pagamento recebido" ou "pagamento da fatura" não é movimento (não devolva). Numa parcela ("3/10"), a data é a da linha.
+		b.WriteString(`É uma fatura de cartão de crédito: compras e tarifas são "expense"; estornos e créditos são "income"; "pagamento recebido" ou "pagamento da fatura" não é movimento (não devolva). Numa parcela ("3/10"), a data é a da linha. Fatura não tem saldo final: closing_balance vazio.
 `)
 	}
 	for _, sec := range []struct {

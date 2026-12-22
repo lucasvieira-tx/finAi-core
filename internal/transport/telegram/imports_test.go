@@ -55,8 +55,14 @@ func (f *statementAI) Structured(_ context.Context, req ai.Request, out any) err
 		return f.err
 	}
 	items := []map[string]any{}
+	res := map[string]any{"closing_balance": "", "closing_balance_line": 0, "closing_balance_date": ""}
 	for _, m := range reTestLine.FindAllStringSubmatch(req.User, -1) {
 		if strings.Contains(m[2], "ESQUECIDA") {
+			continue
+		}
+		if strings.Contains(m[2], "SALDO FINAL") { // o saldo final não é movimento
+			n, _ := strconv.Atoi(m[1])
+			res["closing_balance"], res["closing_balance_line"], res["closing_balance_date"] = m[3]+m[4], n, f.day.Format("2006-01-02")
 			continue
 		}
 		n, _ := strconv.Atoi(m[1])
@@ -67,7 +73,8 @@ func (f *statementAI) Structured(_ context.Context, req ai.Request, out any) err
 		items = append(items, map[string]any{"line": n, "date": f.day.Format("2006-01-02"), "amount": m[4], "kind": kind,
 			"description": "x", "category_tag": "outros"})
 	}
-	b, _ := json.Marshal(map[string]any{"movements": items})
+	res["movements"] = items
+	b, _ := json.Marshal(res)
 	return json.Unmarshal(b, out)
 }
 

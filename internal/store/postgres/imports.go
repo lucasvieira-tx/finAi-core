@@ -44,7 +44,10 @@ func (s *Store) ConfirmImport(ctx context.Context, id int64) (n int64, ok bool, 
 			return err
 		}
 		ok = true
-		n, err = q.ConfirmImportTransactions(ctx, &id)
+		if n, err = q.ConfirmImportTransactions(ctx, &id); err != nil {
+			return err
+		}
+		_, err = q.DeleteMergedTransactions(ctx, &id) // o lado que a transferência substituiu
 		return err
 	})
 	if err != nil {
@@ -80,6 +83,9 @@ func (s *Store) DeleteImport(ctx context.Context, id int64) (n int64, ok bool, e
 			return err
 		}
 		ok = true
+		if _, err := q.RestoreMergedTransactions(ctx, &id); err != nil { // antes: a subconsulta lê os não excluídos
+			return err
+		}
 		n, err = q.DeleteImportTransactions(ctx, &id)
 		return err
 	})

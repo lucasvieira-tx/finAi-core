@@ -84,7 +84,7 @@ INSERT INTO transactions (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 )
-RETURNING id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at, recurrence_id, import_id, import_line_hash
+RETURNING id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at, recurrence_id, import_id, import_line_hash, import_merge_id
 `
 
 type CreateInstallmentParams struct {
@@ -136,6 +136,7 @@ func (q *Queries) CreateInstallment(ctx context.Context, arg CreateInstallmentPa
 		&i.RecurrenceID,
 		&i.ImportID,
 		&i.ImportLineHash,
+		&i.ImportMergeID,
 	)
 	return i, err
 }
@@ -147,7 +148,7 @@ INSERT INTO transactions (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
-RETURNING id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at, recurrence_id, import_id, import_line_hash
+RETURNING id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at, recurrence_id, import_id, import_line_hash, import_merge_id
 `
 
 type CreateTransactionParams struct {
@@ -195,6 +196,7 @@ func (q *Queries) CreateTransaction(ctx context.Context, arg CreateTransactionPa
 		&i.RecurrenceID,
 		&i.ImportID,
 		&i.ImportLineHash,
+		&i.ImportMergeID,
 	)
 	return i, err
 }
@@ -313,7 +315,7 @@ func (q *Queries) GetLastCreatedTransactionID(ctx context.Context) (int64, error
 }
 
 const getTransaction = `-- name: GetTransaction :one
-SELECT id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at, recurrence_id, import_id, import_line_hash FROM transactions WHERE id = $1 AND deleted_at IS NULL
+SELECT id, kind, amount_cents, description, occurred_at, account_id, category_id, transfer_account_id, status, source, installment_group_id, installment_n, installment_total, created_at, updated_at, deleted_at, recurrence_id, import_id, import_line_hash, import_merge_id FROM transactions WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, error) {
@@ -339,6 +341,7 @@ func (q *Queries) GetTransaction(ctx context.Context, id int64) (Transaction, er
 		&i.RecurrenceID,
 		&i.ImportID,
 		&i.ImportLineHash,
+		&i.ImportMergeID,
 	)
 	return i, err
 }

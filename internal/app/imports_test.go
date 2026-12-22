@@ -51,7 +51,8 @@ func statementPDF(t *testing.T, rows [][]string) []byte {
 type importAI struct {
 	calls  int
 	users  []string
-	answer func(n int, text string) map[string]any // nil: a IA ignora a linha
+	answer func(n int, text string) map[string]any   // nil: a IA ignora a linha
+	extra  func(lines map[int]string) map[string]any // campos de topo (saldo final); nil = nenhum
 	err    error
 }
 
@@ -71,14 +72,22 @@ func (f *importAI) Structured(_ context.Context, req ai.Request, out any) error 
 		body = after
 	}
 	items := []map[string]any{}
+	lines := map[int]string{}
 	for _, m := range reLine.FindAllStringSubmatch(body, -1) {
 		n, _ := strconv.Atoi(m[1])
+		lines[n] = m[2]
 		if it := f.answer(n, m[2]); it != nil {
 			it["line"] = n
 			items = append(items, it)
 		}
 	}
-	b, _ := json.Marshal(map[string]any{"movements": items})
+	res := map[string]any{"movements": items, "closing_balance": "", "closing_balance_line": 0, "closing_balance_date": ""}
+	if f.extra != nil {
+		for k, v := range f.extra(lines) {
+			res[k] = v
+		}
+	}
+	b, _ := json.Marshal(res)
 	return json.Unmarshal(b, out)
 }
 

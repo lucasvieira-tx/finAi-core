@@ -12,6 +12,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accountBalanceAt = `-- name: AccountBalanceAt :one
+SELECT (a.initial_balance_cents + COALESCE((
+    SELECT SUM(CASE
+        WHEN t.kind = 'income'   AND t.account_id = a.id          THEN t.amount_cents
+        WHEN t.kind = 'expense'  AND t.account_id = a.id          THEN -t.amount_cents
+        WHEN t.kind = 'transfer' AND t.account_id = a.id          THEN -t.amount_cents
+        WHEN t.kind = 'transfer' AND t.transfer_account_id = a.id THEN t.amount_cents
+        ELSE 0 END)
+    FROM transactions t
+    WHERE (t.account_id = a.id OR t.transfer_account_id = a.id)
+      AND t.deleted_at IS NULL AND t.status = 'confirmed' AND t.occurred_at < $1), 0))::BIGINT AS balance_cents,
+    a.initial_balance_cents
+FROM accounts a
+WHERE a.id = $2
+`
+
+type AccountBalanceAtParams struct {
+	Until time.Time
+	ID    int64
+}
+
+type AccountBalanceAtRow struct {
+	BalanceCents        int64
+	InitialBalanceCents int64
+}
+
+// Saldo de uma conta até um instante (exclusivo): saldo inicial + confirmados até lá.
+func (q *Queries) AccountBalanceAt(ctx context.Context, arg AccountBalanceAtParams) (AccountBalanceAtRow, error) {
+	row := q.db.QueryRow(ctx, accountBalanceAt, arg.Until, arg.ID)
+	var i AccountBalanceAtRow
+	err := row.Scan(&i.BalanceCents, &i.InitialBalanceCents)
+	return i, err
+}
+
 const cancelImportTransactions = `-- name: CancelImportTransactions :execrows
 UPDATE transactions SET deleted_at = now(), updated_at = now()
 WHERE import_id = $1 AND status = 'pending' AND deleted_at IS NULL
@@ -40,19 +74,22 @@ func (q *Queries) ConfirmImportTransactions(ctx context.Context, importID *int64
 
 const createImport = `-- name: CreateImport :one
 
-INSERT INTO imports (account_id, file_sha256, period_from, period_to, lines_total, lines_skipped, lines_failed)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, account_id, file_sha256, period_from, period_to, status, lines_total, lines_skipped, lines_failed, created_at, confirmed_at, deleted_at
+INSERT INTO imports (account_id, file_sha256, period_from, period_to, lines_total, lines_skipped, lines_failed,
+                     closing_balance_cents, closing_balance_on)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, account_id, file_sha256, period_from, period_to, status, lines_total, lines_skipped, lines_failed, closing_balance_cents, closing_balance_on, created_at, confirmed_at, deleted_at
 `
 
 type CreateImportParams struct {
-	AccountID    int64
-	FileSha256   string
-	PeriodFrom   pgtype.Date
-	PeriodTo     pgtype.Date
-	LinesTotal   int32
-	LinesSkipped int32
-	LinesFailed  int32
+	AccountID           int64
+	FileSha256          string
+	PeriodFrom          pgtype.Date
+	PeriodTo            pgtype.Date
+	LinesTotal          int32
+	LinesSkipped        int32
+	LinesFailed         int32
+	ClosingBalanceCents *int64
+	ClosingBalanceOn    pgtype.Date
 }
 
 // Importação de extratos (ADR 0017).
@@ -65,6 +102,8 @@ func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (Imp
 		arg.LinesTotal,
 		arg.LinesSkipped,
 		arg.LinesFailed,
+		arg.ClosingBalanceCents,
+		arg.ClosingBalanceOn,
 	)
 	var i Import
 	err := row.Scan(
@@ -77,6 +116,8 @@ func (q *Queries) CreateImport(ctx context.Context, arg CreateImportParams) (Imp
 		&i.LinesTotal,
 		&i.LinesSkipped,
 		&i.LinesFailed,
+		&i.ClosingBalanceCents,
+		&i.ClosingBalanceOn,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 		&i.DeletedAt,
@@ -137,9 +178,25 @@ func (q *Queries) DeleteImportTransactions(ctx context.Context, importID *int64)
 	return result.RowsAffected(), nil
 }
 
+const deleteMergedTransactions = `-- name: DeleteMergedTransactions :execrows
+UPDATE transactions SET deleted_at = now(), updated_at = now()
+WHERE deleted_at IS NULL AND id IN (
+    SELECT m.import_merge_id FROM transactions m
+    WHERE m.import_id = $1 AND m.import_merge_id IS NOT NULL AND m.deleted_at IS NULL)
+`
+
+// Ao confirmar: o lado que já estava no bot sai (a transferência da importação o substitui).
+func (q *Queries) DeleteMergedTransactions(ctx context.Context, importID *int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMergedTransactions, importID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const existingImportLineHashes = `-- name: ExistingImportLineHashes :many
 SELECT import_line_hash::TEXT FROM transactions
-WHERE account_id = $1 AND deleted_at IS NULL
+WHERE (account_id = $1 OR transfer_account_id = $1) AND deleted_at IS NULL
   AND import_line_hash = ANY ($2::TEXT[])
 `
 
@@ -148,7 +205,8 @@ type ExistingImportLineHashesParams struct {
 	Hashes    []string
 }
 
-// Marcas de linha que já estão no bot nesta conta (de uma importação anterior não desfeita).
+// Marcas de linha que já estão no bot nesta conta (de uma importação anterior não desfeita). Uma
+// linha que virou transferência pode estar no outro lado (transfer_account_id).
 func (q *Queries) ExistingImportLineHashes(ctx context.Context, arg ExistingImportLineHashesParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, existingImportLineHashes, arg.AccountID, arg.Hashes)
 	if err != nil {
@@ -162,6 +220,56 @@ func (q *Queries) ExistingImportLineHashes(ctx context.Context, arg ExistingImpo
 			return nil, err
 		}
 		items = append(items, import_line_hash)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const findExistingTransfers = `-- name: FindExistingTransfers :many
+SELECT t.id, t.occurred_at
+FROM transactions t
+WHERE t.kind = 'transfer' AND t.deleted_at IS NULL AND t.amount_cents = $1
+  AND t.occurred_at BETWEEN $2 AND $3
+  AND (($4::BOOLEAN AND t.account_id = $5)
+    OR (NOT $4::BOOLEAN AND t.transfer_account_id = $5))
+`
+
+type FindExistingTransfersParams struct {
+	AmountCents int64
+	DayStart    time.Time
+	DayEnd      time.Time
+	Outgoing    bool
+	AccountID   int64
+}
+
+type FindExistingTransfersRow struct {
+	ID         int64
+	OccurredAt time.Time
+}
+
+// Transferências que já estão no bot saindo de (out) ou chegando em (in) uma conta, com o mesmo
+// valor e até 2 dias de distância: a linha do extrato é o mesmo dinheiro.
+func (q *Queries) FindExistingTransfers(ctx context.Context, arg FindExistingTransfersParams) ([]FindExistingTransfersRow, error) {
+	rows, err := q.db.Query(ctx, findExistingTransfers,
+		arg.AmountCents,
+		arg.DayStart,
+		arg.DayEnd,
+		arg.Outgoing,
+		arg.AccountID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindExistingTransfersRow{}
+	for rows.Next() {
+		var i FindExistingTransfersRow
+		if err := rows.Scan(&i.ID, &i.OccurredAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -190,25 +298,27 @@ func (q *Queries) FindImportBySHA256(ctx context.Context, fileSha256 string) (Fi
 }
 
 const getImport = `-- name: GetImport :one
-SELECT i.id, i.account_id, i.file_sha256, i.period_from, i.period_to, i.status, i.lines_total, i.lines_skipped, i.lines_failed, i.created_at, i.confirmed_at, i.deleted_at, a.name AS account_name
+SELECT i.id, i.account_id, i.file_sha256, i.period_from, i.period_to, i.status, i.lines_total, i.lines_skipped, i.lines_failed, i.closing_balance_cents, i.closing_balance_on, i.created_at, i.confirmed_at, i.deleted_at, a.name AS account_name
 FROM imports i JOIN accounts a ON a.id = i.account_id
 WHERE i.id = $1 AND i.deleted_at IS NULL
 `
 
 type GetImportRow struct {
-	ID           int64
-	AccountID    int64
-	FileSha256   string
-	PeriodFrom   pgtype.Date
-	PeriodTo     pgtype.Date
-	Status       string
-	LinesTotal   int32
-	LinesSkipped int32
-	LinesFailed  int32
-	CreatedAt    time.Time
-	ConfirmedAt  *time.Time
-	DeletedAt    *time.Time
-	AccountName  string
+	ID                  int64
+	AccountID           int64
+	FileSha256          string
+	PeriodFrom          pgtype.Date
+	PeriodTo            pgtype.Date
+	Status              string
+	LinesTotal          int32
+	LinesSkipped        int32
+	LinesFailed         int32
+	ClosingBalanceCents *int64
+	ClosingBalanceOn    pgtype.Date
+	CreatedAt           time.Time
+	ConfirmedAt         *time.Time
+	DeletedAt           *time.Time
+	AccountName         string
 }
 
 func (q *Queries) GetImport(ctx context.Context, id int64) (GetImportRow, error) {
@@ -224,6 +334,8 @@ func (q *Queries) GetImport(ctx context.Context, id int64) (GetImportRow, error)
 		&i.LinesTotal,
 		&i.LinesSkipped,
 		&i.LinesFailed,
+		&i.ClosingBalanceCents,
+		&i.ClosingBalanceOn,
 		&i.CreatedAt,
 		&i.ConfirmedAt,
 		&i.DeletedAt,
@@ -274,7 +386,7 @@ SELECT t.kind,
 FROM transactions t
 LEFT JOIN categories c ON c.id = t.category_id
 LEFT JOIN categories p ON p.id = c.parent_id
-WHERE t.import_id = $1 AND t.deleted_at IS NULL
+WHERE t.import_id = $1 AND t.deleted_at IS NULL AND t.kind <> 'transfer'
 GROUP BY t.kind, t.category_id, c.name, p.name
 ORDER BY t.kind, SUM(t.amount_cents) DESC, t.category_id
 `
@@ -351,6 +463,152 @@ func (q *Queries) ImportCategoryTotals(ctx context.Context, importID *int64) ([]
 			&i.CategoryName,
 			&i.TxCount,
 			&i.TotalCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const importTransferCandidates = `-- name: ImportTransferCandidates :many
+SELECT t.id, t.kind, t.amount_cents, t.description, t.occurred_at
+FROM transactions t
+WHERE t.import_id = $1 AND t.deleted_at IS NULL AND t.status = 'pending' AND t.kind IN ('expense', 'income')
+ORDER BY t.occurred_at, t.id
+`
+
+type ImportTransferCandidatesRow struct {
+	ID          int64
+	Kind        string
+	AmountCents int64
+	Description string
+	OccurredAt  time.Time
+}
+
+// Lançamentos pendentes da importação (despesas e receitas), para achar transferências.
+func (q *Queries) ImportTransferCandidates(ctx context.Context, importID *int64) ([]ImportTransferCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, importTransferCandidates, importID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImportTransferCandidatesRow{}
+	for rows.Next() {
+		var i ImportTransferCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.AmountCents,
+			&i.Description,
+			&i.OccurredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const importTransferCounterparts = `-- name: ImportTransferCounterparts :many
+SELECT l.id AS line_id, c.id, c.account_id, a.name AS account_name, c.description, c.occurred_at
+FROM transactions l
+JOIN transactions c
+  ON c.amount_cents = l.amount_cents
+ AND c.kind = CASE WHEN l.kind = 'expense' THEN 'income' ELSE 'expense' END
+ AND c.account_id <> l.account_id
+ AND c.occurred_at BETWEEN l.occurred_at - INTERVAL '2 days' AND l.occurred_at + INTERVAL '2 days'
+JOIN accounts a ON a.id = c.account_id AND a.archived_at IS NULL
+WHERE l.import_id = $1 AND l.deleted_at IS NULL AND l.status = 'pending'
+  AND l.kind IN ('expense', 'income')
+  AND c.deleted_at IS NULL AND c.status = 'confirmed' AND c.installment_group_id IS NULL
+  AND c.import_id IS DISTINCT FROM $1
+  AND NOT EXISTS (SELECT 1 FROM transactions x WHERE x.import_merge_id = c.id AND x.deleted_at IS NULL)
+ORDER BY l.occurred_at, l.id, abs(EXTRACT(EPOCH FROM c.occurred_at - l.occurred_at)), c.id
+`
+
+type ImportTransferCounterpartsRow struct {
+	LineID      int64
+	ID          int64
+	AccountID   int64
+	AccountName string
+	Description string
+	OccurredAt  time.Time
+}
+
+// O outro lado de cada possível transferência: um lançamento confirmado, em outra conta, do tipo
+// oposto e mesmo valor, até 2 dias de distância, que nenhuma outra importação já reaproveitou.
+func (q *Queries) ImportTransferCounterparts(ctx context.Context, importID *int64) ([]ImportTransferCounterpartsRow, error) {
+	rows, err := q.db.Query(ctx, importTransferCounterparts, importID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImportTransferCounterpartsRow{}
+	for rows.Next() {
+		var i ImportTransferCounterpartsRow
+		if err := rows.Scan(
+			&i.LineID,
+			&i.ID,
+			&i.AccountID,
+			&i.AccountName,
+			&i.Description,
+			&i.OccurredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const importTransfers = `-- name: ImportTransfers :many
+SELECT t.id, t.amount_cents, t.description, t.occurred_at, t.import_merge_id,
+       f.name AS from_name, d.name AS to_name
+FROM transactions t
+JOIN accounts f ON f.id = t.account_id
+JOIN accounts d ON d.id = t.transfer_account_id
+WHERE t.import_id = $1 AND t.deleted_at IS NULL AND t.kind = 'transfer'
+ORDER BY t.occurred_at, t.id
+`
+
+type ImportTransfersRow struct {
+	ID            int64
+	AmountCents   int64
+	Description   string
+	OccurredAt    time.Time
+	ImportMergeID *int64
+	FromName      string
+	ToName        string
+}
+
+// Transferências já aceitas na importação.
+func (q *Queries) ImportTransfers(ctx context.Context, importID *int64) ([]ImportTransfersRow, error) {
+	rows, err := q.db.Query(ctx, importTransfers, importID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImportTransfersRow{}
+	for rows.Next() {
+		var i ImportTransfersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AmountCents,
+			&i.Description,
+			&i.OccurredAt,
+			&i.ImportMergeID,
+			&i.FromName,
+			&i.ToName,
 		); err != nil {
 			return nil, err
 		}
@@ -489,6 +747,37 @@ func (q *Queries) ListImports(ctx context.Context, limit int32) ([]ListImportsRo
 	return items, nil
 }
 
+const makeImportTransfer = `-- name: MakeImportTransfer :execrows
+UPDATE transactions
+SET kind = 'transfer', category_id = NULL, account_id = $1,
+    transfer_account_id = $2, import_merge_id = $3, updated_at = now()
+WHERE id = $4 AND import_id = $5 AND status = 'pending'
+  AND deleted_at IS NULL AND kind IN ('expense', 'income')
+`
+
+type MakeImportTransferParams struct {
+	FromAccountID int64
+	ToAccountID   *int64
+	MergeID       *int64
+	ID            int64
+	ImportID      *int64
+}
+
+// Uma linha pendente da importação vira transferência entre suas contas.
+func (q *Queries) MakeImportTransfer(ctx context.Context, arg MakeImportTransferParams) (int64, error) {
+	result, err := q.db.Exec(ctx, makeImportTransfer,
+		arg.FromAccountID,
+		arg.ToAccountID,
+		arg.MergeID,
+		arg.ID,
+		arg.ImportID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const markImportCancelled = `-- name: MarkImportCancelled :execrows
 UPDATE imports SET status = 'cancelled'
 WHERE id = $1 AND status = 'pending' AND deleted_at IS NULL
@@ -568,6 +857,53 @@ func (q *Queries) MoveImportCategory(ctx context.Context, arg MoveImportCategory
 		return nil, err
 	}
 	return items, nil
+}
+
+const restoreMergedTransactions = `-- name: RestoreMergedTransactions :execrows
+UPDATE transactions SET deleted_at = NULL, updated_at = now()
+WHERE deleted_at IS NOT NULL AND id IN (
+    SELECT m.import_merge_id FROM transactions m
+    WHERE m.import_id = $1 AND m.import_merge_id IS NOT NULL AND m.deleted_at IS NULL)
+`
+
+// Ao desfazer: o lado reaproveitado volta.
+func (q *Queries) RestoreMergedTransactions(ctx context.Context, importID *int64) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreMergedTransactions, importID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revertImportTransfer = `-- name: RevertImportTransfer :execrows
+UPDATE transactions
+SET kind = $1, category_id = $2, account_id = $3,
+    transfer_account_id = NULL, import_merge_id = NULL, updated_at = now()
+WHERE id = $4 AND import_id = $5 AND status = 'pending'
+  AND deleted_at IS NULL AND kind = 'transfer'
+`
+
+type RevertImportTransferParams struct {
+	Kind       string
+	CategoryID *int64
+	AccountID  int64
+	ID         int64
+	ImportID   *int64
+}
+
+// Desfaz a transferência: volta a ser despesa ou receita na conta do extrato.
+func (q *Queries) RevertImportTransfer(ctx context.Context, arg RevertImportTransferParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revertImportTransfer,
+		arg.Kind,
+		arg.CategoryID,
+		arg.AccountID,
+		arg.ID,
+		arg.ImportID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const unskipImportLine = `-- name: UnskipImportLine :execrows
