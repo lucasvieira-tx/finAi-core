@@ -129,6 +129,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem 2rem; }
 .file .tabpanel { display: none; }
 .file .tabpanel.on { display: block; }
 .file:not(.js) .tabpanel { display: block; }
+.panel-title { font-size: 1.15rem; margin: 1.5rem 0 1rem; }
+.js .panel-title { display: none; }
 
 @media print {
   .bar, .filters { position: static; }

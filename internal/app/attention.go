@@ -326,6 +326,9 @@ var monthsPT = [...]string{"janeiro", "fevereiro", "março", "abril", "maio", "j
 
 func monthNamePT(t time.Time) string { return monthsPT[t.Month()-1] }
 
+// MonthName devolve "novembro de 2026".
+func MonthName(t time.Time) string { return fmt.Sprintf("%s de %d", monthNamePT(t), t.Year()) }
+
 // Attention calcula os pontos de atenção do painel (ADR 0018 §4).
 func (l *Ledger) Attention(ctx context.Context, d Dashboard) ([]Attention, error) {
 	var budgets []BudgetStatus

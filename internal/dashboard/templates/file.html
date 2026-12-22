@@ -1,0 +1,21 @@
+{{define "file"}}{{template "top" .}}
+<div class="tabpanel" id="aba-geral">
+{{template "kpis" .}}
+{{template "topAttention" .}}
+{{template "comments" .}}
+{{template "evolution" .}}
+{{template "accounts" .}}
+</div>
+<div class="tabpanel" id="aba-gastos">
+<h2 class="panel-title">Para onde vai</h2>
+{{template "spendingBody" .}}
+</div>
+<div class="tabpanel" id="aba-compromissos">
+<h2 class="panel-title">Compromissos</h2>
+{{template "commitmentsBody" .}}
+</div>
+<div class="tabpanel" id="aba-atencao">
+<h2 class="panel-title">Atenção</h2>
+{{template "attentionBody" .}}
+</div>
+{{template "bottom" .}}{{end}}

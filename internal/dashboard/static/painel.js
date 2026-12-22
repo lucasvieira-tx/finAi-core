@@ -16,13 +16,15 @@
     var links = document.querySelectorAll(".tabs a");
     var show = function (id) {
       var found = false;
-      panels.forEach(function (p) { var on = p.id === id; p.classList.toggle("on", on); found = found || on; });
-      if (!found && panels.length) { panels[0].classList.add("on"); id = panels[0].id; }
+      // os painéis são "aba-<id>": o #<id> não é âncora e a página não rola
+      panels.forEach(function (p) { var on = p.id === "aba-" + id; p.classList.toggle("on", on); found = found || on; });
+      if (!found && panels.length) { panels[0].classList.add("on"); id = panels[0].id.slice(4); }
       links.forEach(function (a) {
         if (a.getAttribute("href") === "#" + id) { a.setAttribute("aria-current", "page"); } else { a.removeAttribute("aria-current"); }
       });
     };
-    window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
-    show(location.hash.slice(1));
+    var go = function () { show(location.hash.slice(1)); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", go);
+    go();
   }
 })();

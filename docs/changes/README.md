@@ -57,3 +57,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0048 | [Aba Compromissos](0048-fase-10-compromissos.md) | 10 | 1.2.0 | `feat/f10-compromissos` |
 | 0049 | [Pontos de atenção](0049-fase-10-atencao.md) | 10 | 1.2.0 | `feat/f10-atencao` |
 | 0050 | [Lançamentos, cliques e comentários da IA](0050-fase-10-detalhes.md) | 10 | 1.2.0 | `feat/f10-detalhes` |
+| 0051 | [Painel em arquivo pelo bot](0051-fase-10-arquivo.md) | 10 | 1.2.0 | `feat/f10-arquivo` |

@@ -163,6 +163,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 		}
 		telegram.RegisterDashboard(dispatcher, telegram.DashboardOptions{
 			URL: panel.URL(cfg.DashboardURL), FixedToken: cfg.DashboardToken != "",
+			File: panel, Clock: ledger,
 		})
 		if openToNetwork(cfg.HTTPAddr) && !inContainer() {
 			log.Warn("painel ligado com HTTP_ADDR aceitando a rede: use HTTP_ADDR=127.0.0.1:8080", "addr", cfg.HTTPAddr)

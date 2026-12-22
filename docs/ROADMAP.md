@@ -431,6 +431,7 @@ HTML pelo Telegram. Decisões na [ADR 0018](decisions/0018-painel-local.md).
 - ✅ `feat/f10-compromissos` ([0048](changes/0048-fase-10-compromissos.md))
 - ✅ `feat/f10-atencao` ([0049](changes/0049-fase-10-atencao.md))
 - ✅ `feat/f10-detalhes` ([0050](changes/0050-fase-10-detalhes.md))
+- ✅ `feat/f10-arquivo` ([0051](changes/0051-fase-10-arquivo.md))
 
 | Branch | Entrega |
 |---|---|

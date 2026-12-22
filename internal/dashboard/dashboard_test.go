@@ -420,3 +420,36 @@ func TestComments(t *testing.T) {
 		t.Errorf("POST sem IA: %d", w.Code)
 	}
 }
+
+func TestRenderFile(t *testing.T) {
+	h, src := newHandler(t)
+	d := sample()
+	d.Attention = []app.Attention{
+		{Rule: "reserva", Severity: app.SevWarning, Title: "Reserva de 2,0 meses", Detail: "x"},
+		{Rule: "assinatura", Severity: app.SevInfo, Title: "Netflix parece uma conta fixa", Detail: "y", Text: "netflix"},
+	}
+	src.d = d
+	for _, summary := range []bool{false, true} {
+		out, err := h.RenderFile(t.Context(), time.Date(2026, 11, 15, 0, 0, 0, 0, sp), summary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := string(out)
+		for _, want := range []string{`<style>`, `<script>`, `id="aba-geral"`, `id="aba-gastos"`, `id="aba-compromissos"`, `id="aba-atencao"`, `href="#gastos"`, "Reserva de 2,0 meses", "Content-Security-Policy"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("resumido=%v: falta %q", summary, want)
+			}
+		}
+		for _, bad := range []string{token, "/painel/static", `action="/painel`, `href="/painel`, "Gerar comentários", "Lançamentos</a>"} {
+			if strings.Contains(body, bad) {
+				t.Errorf("resumido=%v: não devia ter %q", summary, bad)
+			}
+		}
+		if summary == strings.Contains(body, "Netflix") {
+			t.Errorf("resumido=%v: assinatura", summary)
+		}
+		if !src.last.Month.From.Equal(time.Date(2026, 11, 1, 0, 0, 0, 0, sp)) {
+			t.Errorf("mês: %v", src.last.Month)
+		}
+	}
+}

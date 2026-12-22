@@ -6,7 +6,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>{{.Tab.Name}} · {{.MonthLabel}} · finAi</title>
-{{if .File}}<style>{{.CSS}}</style>{{else}}<link rel="stylesheet" href="/painel/static/painel.css">{{end}}
+{{if .File}}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<style>{{.CSS}}</style>{{else}}<link rel="stylesheet" href="/painel/static/painel.css">{{end}}
 </head>
 <body{{if .File}} class="file"{{end}}>
 <header class="bar">

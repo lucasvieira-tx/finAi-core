@@ -1,11 +1,5 @@
 {{define "attention"}}{{template "top" .}}
-<section aria-labelledby="attn-h">
-<h2 id="attn-h" class="sr">Pontos de atenção</h2>
-{{if .D.Attention}}
-<p class="context-note note">Regras fixas no código, sem IA: cada ponto mostra o número que o explica.</p>
-{{template "attnList" (attnArgs . .D.Attention)}}
-{{else}}<div class="card"><p class="empty">✓ Nada fora do normal em {{.MonthLabel}}.</p></div>{{end}}
-</section>
+{{template "attentionBody" .}}
 {{template "bottom" .}}{{end}}
 
 {{define "attnList"}}{{$p := .Page}}
@@ -29,3 +23,11 @@
   {{if gt (len .D.Attention) 3}}<p class="note after"><a href="{{.Link "/atencao"}}">Ver todos os {{len .D.Attention}}</a></p>{{end}}
 </section>
 {{end}}{{end}}
+
+{{define "attentionBody"}}<section aria-labelledby="attn-h">
+<h2 id="attn-h" class="sr">Pontos de atenção</h2>
+{{if .D.Attention}}
+<p class="context-note note">Regras fixas no código, sem IA: cada ponto mostra o número que o explica.</p>
+{{template "attnList" (attnArgs . .D.Attention)}}
+{{else}}<div class="card"><p class="empty">✓ Nada fora do normal em {{.MonthLabel}}.</p></div>{{end}}
+</section>{{end}}

@@ -24,6 +24,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 - Painel: aba Lançamentos (tipo, descrição, páginas), cliques dos gráficos e dos pontos de atenção
   levando à lista filtrada e "Gerar comentários" com a IA só quando pedido
   ([0050](docs/changes/0050-fase-10-detalhes.md))
+- `/painel arquivo [mês] [resumido]` e botões 📄: o painel do mês num HTML único que abre sem
+  servidor nem internet; o resumido não tem descrições nem contas
+  ([0051](docs/changes/0051-fase-10-arquivo.md))
 
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,
