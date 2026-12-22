@@ -15,6 +15,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | 🟨 (código pronto; PRs, tag e uso real com o dono) | v1.0.0 |
 | 9 — Importação de extratos em PDF | 🟨 (código pronto; PR, tag e uso real com o dono) | v1.1.0 |
+| 10 — Painel financeiro local | ⏸️ (ADR 0018 e plano aguardando aprovação) | v1.2.0 |
 
 ---
 
@@ -418,3 +419,55 @@ Bot:  ✅ 127 lançamentos importados em @inter.
 - depois de ajustar o saldo, o `/saldo` bate com o saldo final do extrato;
 - ↩️ Desfazer importação remove o lote inteiro;
 - a v1.1.0 está publicada.
+
+## Fase 10 — Painel financeiro local (v1.2.0)
+**Objetivo:** uma página no navegador da sua máquina, só leitura, com a vida financeira de uma
+vez: KPIs, para onde vai o dinheiro, o que já está comprometido, pontos de atenção e comentários
+da IA sob demanda. Você pede o link com `/painel` no bot; o mesmo painel também sai como arquivo
+HTML pelo Telegram. Decisões na [ADR 0018](decisions/0018-painel-local.md).
+- ⏸️ Plano e ADR 0018 aguardando aprovação ([0045](changes/0045-fase-10-plano.md))
+
+| Branch | Entrega |
+|---|---|
+| `docs/f10-plano` | ADR 0018 (Proposta) e este plano |
+| `feat/f10-base` | `internal/dashboard`: rotas no servidor HTTP (`Mount`), token → cookie, checagem de `Host`, CSP e cabeçalhos, só `GET`, layout e CSS embutidos (claro/escuro). `DASHBOARD_ENABLED`/`DASHBOARD_TOKEN`/`DASHBOARD_URL`, `HTTP_ADDR=127.0.0.1:8080` no `.env.example`. `/painel` no bot com o link. Aba Visão geral só com os KPIs (sobra, taxa de poupança, patrimônio, reserva, comprometido) e o patrimônio por conta. PRD atualizado |
+| `feat/f10-graficos` | `internal/dashboard/chart` (SVG: barras, empilhadas, linhas, horizontais, mapa de calor; `<title>` com o valor; paleta acessível). Evolução de 12 meses, aba Para onde vai (categorias vs. anterior e média, tendência, fixo vs. variável, maiores gastos, onde mais gasta, mapa de calor) |
+| `feat/f10-compromissos` | Aba Compromissos: faturas abertas e próximas, parcelas futuras por mês, recorrências dos próximos 30 dias, projeção do saldo para 30 dias |
+| `feat/f10-atencao` | `app/attention.go` com as regras da ADR 0018 §4 (testes de tabela), aba Atenção e os 3 principais na Visão geral, cada um com o link para os lançamentos |
+| `feat/f10-detalhes` | Filtros por mês, conta e categoria na query; aba Lançamentos paginada (a `Filter` do bot), aberta pelos cliques nos gráficos; "Gerar comentários" com o `app.Insights` (POST protegido, resultado em memória) |
+| `feat/f10-arquivo` | `/painel arquivo [mês]` e `/painel arquivo resumido`: o mesmo template num HTML só, com o CSS e o JS embutidos, abas por JS, os 10 maiores lançamentos por categoria; botão 📄 Arquivo |
+| `docs/f10-guia` | `docs/GUIA-DE-USO.md` (painel), `docs/OPERATIONS.md` (rodar local, túnel SSH na VPS), `docs/SECURITY.md` (o painel), `docs/ARCHITECTURE.md`, `VERSION` 1.2.0 |
+
+**Como vai ficar:**
+```
+Você: /painel
+Bot:  📊 Seu painel: http://127.0.0.1:8080/painel?t=…
+      Abre só nesta máquina (na VPS, use o túnel SSH). O link vale até o app reiniciar.
+      [📄 Arquivo deste mês]
+
+Navegador — Visão geral · novembro/2026            [mês ▾] [conta ▾] [categoria ▾]
+  Receitas R$ 10.500 (▲ 2%)   Despesas R$ 8.120 (▼ 5%)   Sobra R$ 2.380 · 23% da renda
+  Patrimônio R$ 18.430         Reserva 2,1 meses          Comprometido 34% da renda
+  ⚠️ Reserva abaixo de 3 meses (2,1)  ·  ⚠️ Alimentação 38% acima da média  ·  ⚠️ Spotify subiu 12%
+  [gráfico: patrimônio em 12 meses]   [gráfico: receitas × despesas em 12 meses]
+  Abas: Visão geral · Para onde vai · Compromissos · Atenção · Lançamentos
+```
+
+**Fora desta fase:**
+- site público, login, HTTPS ou Mini App do Telegram (ADR 0018, alternativas);
+- editar, confirmar ou lançar pelo painel (continua no bot);
+- metas de longo prazo (ex.: "juntar R$ 20 mil até dezembro") e simulações;
+- investimentos e rentabilidade (o bot não registra cotações);
+- biblioteca de gráficos em JS.
+
+**Pronto quando:**
+- com `DASHBOARD_ENABLED=true`, o `/painel` manda o link e ele abre o painel na sua máquina;
+- sem o token, com token errado ou com outro `Host`, a resposta é `404`; a página não chama nada
+  fora da máquina (CSP);
+- os totais de um mês no painel batem com os do `/relatorio` do mesmo mês;
+- cada ponto de atenção mostra o número que o explica e leva aos lançamentos;
+- clicar numa barra de categoria abre os lançamentos dela;
+- `/painel arquivo` manda um HTML que abre no celular sem internet;
+- abrir o painel não gasta IA; só "Gerar comentários" gasta;
+- a v1.2.0 está publicada.
+

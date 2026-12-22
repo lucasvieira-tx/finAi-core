@@ -6,6 +6,10 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 
+### Adicionado
+- ADR 0018 (painel financeiro local no navegador), proposta, e plano da Fase 10
+  ([0045](docs/changes/0045-fase-10-plano.md))
+
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,
 `import_merge_id`; `source = 'import'`). Variáveis novas, todas com padrão: `IMPORT_ENABLED`,
