@@ -232,6 +232,90 @@ func (q *Queries) GetImport(ctx context.Context, id int64) (GetImportRow, error)
 	return i, err
 }
 
+const getImportTransaction = `-- name: GetImportTransaction :one
+SELECT t.id, t.kind, t.description, t.category_id, t.status
+FROM transactions t
+WHERE t.id = $1 AND t.import_id = $2 AND t.deleted_at IS NULL
+`
+
+type GetImportTransactionParams struct {
+	ID       int64
+	ImportID *int64
+}
+
+type GetImportTransactionRow struct {
+	ID          int64
+	Kind        string
+	Description string
+	CategoryID  *int64
+	Status      string
+}
+
+func (q *Queries) GetImportTransaction(ctx context.Context, arg GetImportTransactionParams) (GetImportTransactionRow, error) {
+	row := q.db.QueryRow(ctx, getImportTransaction, arg.ID, arg.ImportID)
+	var i GetImportTransactionRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Description,
+		&i.CategoryID,
+		&i.Status,
+	)
+	return i, err
+}
+
+const importCategoryGroups = `-- name: ImportCategoryGroups :many
+SELECT t.kind,
+       t.category_id,
+       COALESCE(c.name, '')::TEXT AS category_name,
+       COALESCE(p.name, '')::TEXT AS parent_name,
+       COUNT(*)::BIGINT AS tx_count,
+       SUM(t.amount_cents)::BIGINT AS total_cents
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.import_id = $1 AND t.deleted_at IS NULL
+GROUP BY t.kind, t.category_id, c.name, p.name
+ORDER BY t.kind, SUM(t.amount_cents) DESC, t.category_id
+`
+
+type ImportCategoryGroupsRow struct {
+	Kind         string
+	CategoryID   *int64
+	CategoryName string
+	ParentName   string
+	TxCount      int64
+	TotalCents   int64
+}
+
+// Revisão por categoria: a categoria exata de cada lançamento (com a raiz), quantidade e soma.
+func (q *Queries) ImportCategoryGroups(ctx context.Context, importID *int64) ([]ImportCategoryGroupsRow, error) {
+	rows, err := q.db.Query(ctx, importCategoryGroups, importID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImportCategoryGroupsRow{}
+	for rows.Next() {
+		var i ImportCategoryGroupsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.CategoryID,
+			&i.CategoryName,
+			&i.ParentName,
+			&i.TxCount,
+			&i.TotalCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const importCategoryTotals = `-- name: ImportCategoryTotals :many
 SELECT t.kind,
        COALESCE(p.name, c.name, '')::TEXT AS category_name,
@@ -293,6 +377,67 @@ func (q *Queries) ImportedTransactionDates(ctx context.Context, importID *int64)
 	var i ImportedTransactionDatesRow
 	err := row.Scan(&i.FirstAt, &i.LastAt)
 	return i, err
+}
+
+const listImportGroupTransactions = `-- name: ListImportGroupTransactions :many
+SELECT t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.category_id
+FROM transactions t
+WHERE t.import_id = $1 AND t.kind = $2
+  AND t.category_id IS NOT DISTINCT FROM $3::BIGINT
+  AND t.deleted_at IS NULL
+ORDER BY t.occurred_at, t.id
+LIMIT $5 OFFSET $4
+`
+
+type ListImportGroupTransactionsParams struct {
+	ImportID   *int64
+	Kind       string
+	CategoryID *int64
+	RowOffset  int32
+	RowLimit   int32
+}
+
+type ListImportGroupTransactionsRow struct {
+	ID          int64
+	Kind        string
+	AmountCents int64
+	Description string
+	OccurredAt  time.Time
+	CategoryID  *int64
+}
+
+// Lançamentos de uma categoria da importação, em ordem de data (paginado).
+func (q *Queries) ListImportGroupTransactions(ctx context.Context, arg ListImportGroupTransactionsParams) ([]ListImportGroupTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, listImportGroupTransactions,
+		arg.ImportID,
+		arg.Kind,
+		arg.CategoryID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListImportGroupTransactionsRow{}
+	for rows.Next() {
+		var i ListImportGroupTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.AmountCents,
+			&i.Description,
+			&i.OccurredAt,
+			&i.CategoryID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listImports = `-- name: ListImports :many
@@ -377,6 +522,70 @@ WHERE id = $1 AND status = 'confirmed' AND deleted_at IS NULL
 
 func (q *Queries) MarkImportDeleted(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.Exec(ctx, markImportDeleted, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const moveImportCategory = `-- name: MoveImportCategory :many
+UPDATE transactions
+SET category_id = $1
+WHERE import_id = $2 AND kind = $3
+  AND category_id IS NOT DISTINCT FROM $4::BIGINT
+  AND status = 'pending' AND deleted_at IS NULL
+RETURNING description
+`
+
+type MoveImportCategoryParams struct {
+	ToCategoryID   *int64
+	ImportID       *int64
+	Kind           string
+	FromCategoryID *int64
+}
+
+// Move todos os lançamentos pendentes de uma categoria da importação para outra.
+func (q *Queries) MoveImportCategory(ctx context.Context, arg MoveImportCategoryParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveImportCategory,
+		arg.ToCategoryID,
+		arg.ImportID,
+		arg.Kind,
+		arg.FromCategoryID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var description string
+		if err := rows.Scan(&description); err != nil {
+			return nil, err
+		}
+		items = append(items, description)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unskipImportLine = `-- name: UnskipImportLine :execrows
+UPDATE imports
+SET lines_skipped = GREATEST(lines_skipped - 1, 0),
+    period_from = LEAST(period_from, $1::DATE),
+    period_to = GREATEST(period_to, $1::DATE)
+WHERE id = $2 AND status = 'pending' AND deleted_at IS NULL
+`
+
+type UnskipImportLineParams struct {
+	Day pgtype.Date
+	ID  int64
+}
+
+// Uma linha repetida voltou para a importação pendente: ajusta a contagem e o período.
+func (q *Queries) UnskipImportLine(ctx context.Context, arg UnskipImportLineParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unskipImportLine, arg.Day, arg.ID)
 	if err != nil {
 		return 0, err
 	}

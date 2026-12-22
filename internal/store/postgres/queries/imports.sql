@@ -82,3 +82,50 @@ WHERE import_id = $1 AND deleted_at IS NULL;
 -- name: MarkImportDeleted :execrows
 UPDATE imports SET deleted_at = now()
 WHERE id = $1 AND status = 'confirmed' AND deleted_at IS NULL;
+
+-- name: ImportCategoryGroups :many
+-- Revisão por categoria: a categoria exata de cada lançamento (com a raiz), quantidade e soma.
+SELECT t.kind,
+       t.category_id,
+       COALESCE(c.name, '')::TEXT AS category_name,
+       COALESCE(p.name, '')::TEXT AS parent_name,
+       COUNT(*)::BIGINT AS tx_count,
+       SUM(t.amount_cents)::BIGINT AS total_cents
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE t.import_id = $1 AND t.deleted_at IS NULL
+GROUP BY t.kind, t.category_id, c.name, p.name
+ORDER BY t.kind, SUM(t.amount_cents) DESC, t.category_id;
+
+-- name: ListImportGroupTransactions :many
+-- Lançamentos de uma categoria da importação, em ordem de data (paginado).
+SELECT t.id, t.kind, t.amount_cents, t.description, t.occurred_at, t.category_id
+FROM transactions t
+WHERE t.import_id = sqlc.arg(import_id) AND t.kind = sqlc.arg(kind)
+  AND t.category_id IS NOT DISTINCT FROM sqlc.narg(category_id)::BIGINT
+  AND t.deleted_at IS NULL
+ORDER BY t.occurred_at, t.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: GetImportTransaction :one
+SELECT t.id, t.kind, t.description, t.category_id, t.status
+FROM transactions t
+WHERE t.id = sqlc.arg(id) AND t.import_id = sqlc.arg(import_id) AND t.deleted_at IS NULL;
+
+-- name: MoveImportCategory :many
+-- Move todos os lançamentos pendentes de uma categoria da importação para outra.
+UPDATE transactions
+SET category_id = sqlc.arg(to_category_id)
+WHERE import_id = sqlc.arg(import_id) AND kind = sqlc.arg(kind)
+  AND category_id IS NOT DISTINCT FROM sqlc.narg(from_category_id)::BIGINT
+  AND status = 'pending' AND deleted_at IS NULL
+RETURNING description;
+
+-- name: UnskipImportLine :execrows
+-- Uma linha repetida voltou para a importação pendente: ajusta a contagem e o período.
+UPDATE imports
+SET lines_skipped = GREATEST(lines_skipped - 1, 0),
+    period_from = LEAST(period_from, sqlc.arg(day)::DATE),
+    period_to = GREATEST(period_to, sqlc.arg(day)::DATE)
+WHERE id = sqlc.arg(id) AND status = 'pending' AND deleted_at IS NULL;

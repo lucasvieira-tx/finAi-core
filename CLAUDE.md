@@ -219,6 +219,9 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   regra → IA → Outros; repetidos por `import_line_hash` ou lançamento parecido) → importação pendente
   (`source='import'`, `import_id`) → `Confirm`/`Cancel`/`Undo` no lote. Sem alerta de orçamento. No
   bot, `telegram/imports.go` (`HandleMedia(MediaFile)`, botões `imp:`, `/importacoes`)
+  Revisão (`imports_review.go`, só pendente): `Groups`/`Group` (categoria exata, páginas de 8),
+  `SetLineCategory` e `MoveCategory` (ensinam a regra), `IncludeDuplicate` (só os "parecidos";
+  repetidos e não entendidos ficam em memória)
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

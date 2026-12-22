@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/lucasvieira-tx/finAi-core/internal/store/postgres/sqlcgen"
 )
@@ -86,4 +87,52 @@ func (s *Store) DeleteImport(ctx context.Context, id int64) (n int64, ok bool, e
 		return 0, false, fmt.Errorf("postgres: desfazendo importação: %w", err)
 	}
 	return n, ok, nil
+}
+
+// MoveImportCategory move os lançamentos pendentes de uma categoria da importação para outra e
+// grava, na mesma transação, a regra que rule devolver para cada descrição (nil = nenhuma).
+func (s *Store) MoveImportCategory(ctx context.Context, arg sqlcgen.MoveImportCategoryParams, rule func(desc string) *sqlcgen.UpsertCategoryRuleParams) (n int64, err error) {
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := s.WithTx(tx)
+		descs, err := q.MoveImportCategory(ctx, arg)
+		if err != nil {
+			return err
+		}
+		n = int64(len(descs))
+		seen := map[string]bool{}
+		for _, d := range descs {
+			r := rule(d)
+			if r == nil || seen[r.Pattern] {
+				continue
+			}
+			seen[r.Pattern] = true
+			if err := q.UpsertCategoryRule(ctx, *r); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("postgres: movendo categoria da importação: %w", err)
+	}
+	return n, nil
+}
+
+// IncludeImportLine põe de volta na importação pendente uma linha que tinha ficado de fora por
+// parecer repetida. ok = false se a importação não está mais pendente.
+func (s *Store) IncludeImportLine(ctx context.Context, row sqlcgen.CreateImportedTransactionParams, day pgtype.Date) (id int64, ok bool, err error) {
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := s.WithTx(tx)
+		m, err := q.UnskipImportLine(ctx, sqlcgen.UnskipImportLineParams{ID: *row.ImportID, Day: day})
+		if err != nil || m == 0 {
+			return err
+		}
+		ok = true
+		id, err = q.CreateImportedTransaction(ctx, row)
+		return err
+	})
+	if err != nil {
+		return 0, false, fmt.Errorf("postgres: incluindo linha na importação: %w", err)
+	}
+	return id, ok, nil
 }

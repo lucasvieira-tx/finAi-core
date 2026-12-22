@@ -59,14 +59,18 @@ const importHelp = "📄 Para importar, mande o PDF do extrato (ou da fatura) co
 
 type importHandlers struct {
 	im  Importer
+	rv  ImportReviewer
 	l   Ledger
 	loc *time.Location
 	opt ImportOptions
 }
 
 // RegisterImports liga o PDF de extrato, os botões da importação e o /importacoes.
-func RegisterImports(d *Dispatcher, im Importer, l Ledger, loc *time.Location, opt ImportOptions) {
-	h := &importHandlers{im: im, l: l, loc: loc, opt: opt}
+func RegisterImports(d *Dispatcher, im interface {
+	Importer
+	ImportReviewer
+}, l Ledger, loc *time.Location, opt ImportOptions) {
+	h := &importHandlers{im: im, rv: im, l: l, loc: loc, opt: opt}
 	d.HandleMedia(MediaFile, h.file)
 	d.HandleCallback(impPrefix, h.callback)
 	d.HandleCommand(Command{Name: "importacoes", Description: "Importações de extrato (PDF): ver e desfazer", Handler: h.list})
@@ -186,6 +190,9 @@ func (h *importHandlers) callback(ctx context.Context, c *Ctx) error {
 	switch act {
 	case impAccount, impEye, impGo, impDrop:
 		return h.draftCallback(ctx, c, act, arg, parts[2:])
+	}
+	if h.isReviewAction(act) {
+		return h.reviewCallback(ctx, c, act, parts[1:])
 	}
 	id, err := strconv.ParseInt(arg, 10, 64)
 	if err != nil {
@@ -376,15 +383,34 @@ func (h *importHandlers) summaryReply(s app.ImportSummary) Reply {
 	if s.FailedCount > 0 {
 		fmt.Fprintf(&b, "\n⚠️ %s não entendi: lance à mão", countOf(s.FailedCount, "linha", "linhas"))
 	}
+	text := strings.TrimRight(b.String(), "\n")
 	if s.Status != "pending" {
-		return Reply{Text: b.String()}
+		return Reply{Text: text}
 	}
-	b.WriteString("\n\nNada entra no saldo até você confirmar.")
-	row := []Button{{Text: "✅ Importar tudo", Data: impID(impOK, s.ID)}}
+	text += "\n\nNada entra no saldo até você confirmar."
+	rows := [][]Button{{{Text: "✅ Importar tudo", Data: impID(impOK, s.ID)}, {Text: "🏷️ Revisar por categoria", Data: impID(impReview, s.ID)}}}
+	var extra []Button
+	if n := pendingDuplicates(s.Duplicates); n > 0 {
+		extra = append(extra, Button{Text: fmt.Sprintf("🔁 Repetidos (%d)", n), Data: impID(impDups, s.ID)})
+	}
 	if len(s.Failed) > 0 {
-		row = append(row, Button{Text: fmt.Sprintf("⚠️ Não entendi (%d)", len(s.Failed)), Data: impID(impFailed, s.ID)})
+		extra = append(extra, Button{Text: fmt.Sprintf("⚠️ Não entendi (%d)", len(s.Failed)), Data: impID(impFailed, s.ID)})
 	}
-	return Reply{Text: b.String(), Buttons: [][]Button{row, {{Text: "❌ Cancelar", Data: impID(impNo, s.ID)}}}}
+	if len(extra) > 0 {
+		rows = append(rows, extra)
+	}
+	return Reply{Text: text, Buttons: append(rows, []Button{{Text: "❌ Cancelar", Data: impID(impNo, s.ID)}})}
+}
+
+// pendingDuplicates: quantos repetidos ainda não voltaram para a importação.
+func pendingDuplicates(d []app.ImportDuplicate) int {
+	n := 0
+	for _, x := range d {
+		if !x.Included {
+			n++
+		}
+	}
+	return n
 }
 
 func verb(n int) string {

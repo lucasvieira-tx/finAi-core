@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -70,6 +71,7 @@ type ImportStore interface {
 	ListImports(ctx context.Context, limit int32) ([]sqlcgen.ListImportsRow, error)
 	ExistingImportLineHashes(ctx context.Context, arg sqlcgen.ExistingImportLineHashesParams) ([]string, error)
 	ImportCategoryTotals(ctx context.Context, importID *int64) ([]sqlcgen.ImportCategoryTotalsRow, error)
+	importReviewStore
 }
 
 // ImporterOptions configura o Importer.
@@ -88,7 +90,8 @@ type Importer struct {
 
 	mu     sync.Mutex
 	drafts map[string]*ImportDraft
-	failed map[int64][]statement.Line // linhas que não entraram, para o ⚠️ (só em memória)
+	failed map[int64][]statement.Line  // linhas que não entraram, para o ⚠️ (só em memória)
+	dups   map[int64][]ImportDuplicate // linhas que ficaram de fora por repetidas (só em memória)
 }
 
 // NewImporter cria o Importer. ai pode ser nil (importação desligada).
@@ -100,7 +103,7 @@ func NewImporter(l *Ledger, store ImportStore, client StructuredAI, loc *time.Lo
 		loc = time.UTC
 	}
 	return &Importer{ledger: l, store: store, ai: client, opt: opt, loc: loc,
-		drafts: map[string]*ImportDraft{}, failed: map[int64][]statement.Line{}}
+		drafts: map[string]*ImportDraft{}, failed: map[int64][]statement.Line{}, dups: map[int64][]ImportDuplicate{}}
 }
 
 // Enabled indica se dá para importar (a IA está ligada).
@@ -285,9 +288,10 @@ type ImportSummary struct {
 	ExpenseCts  int64
 	IncomeCts   int64
 	Categories  []ImportCategory
-	Skipped     int              // já estavam no bot
-	FailedCount int              // não entendidas
-	Failed      []statement.Line // as não entendidas (se ainda em memória)
+	Skipped     int               // já estavam no bot
+	FailedCount int               // não entendidas
+	Failed      []statement.Line  // as não entendidas (se ainda em memória)
+	Duplicates  []ImportDuplicate // as repetidas (se ainda em memória)
 }
 
 // importItem é um movimento devolvido pela IA. Valor e data vêm como texto (nada de float).
@@ -375,13 +379,14 @@ func (im *Importer) Categorize(ctx context.Context, key string) (ImportSummary, 
 	if err != nil {
 		return ImportSummary{}, err
 	}
-	rows, skipped, err := im.dedupe(ctx, d.Account.ID, rows)
+	rows, dups, err := im.dedupe(ctx, d.Account.ID, rows)
 	if err != nil {
 		return ImportSummary{}, err
 	}
 	im.DropDraft(key)
 
-	sum := ImportSummary{AccountName: d.Account.Name, Skipped: skipped, FailedCount: len(failed), Failed: failed}
+	skipped := len(dups)
+	sum := ImportSummary{AccountName: d.Account.Name, Skipped: skipped, FailedCount: len(failed), Failed: failed, Duplicates: dups}
 	if len(rows) == 0 {
 		return sum, nil
 	}
@@ -408,11 +413,17 @@ func (im *Importer) Categorize(ctx context.Context, key string) (ImportSummary, 
 	if err != nil {
 		return ImportSummary{}, err
 	}
+	im.mu.Lock()
 	if len(failed) > 0 {
-		im.mu.Lock()
 		im.failed[imp.ID] = failed
-		im.mu.Unlock()
 	}
+	if len(dups) > 0 {
+		for i := range dups {
+			dups[i].row.accountID = d.Account.ID
+		}
+		im.dups[imp.ID] = dups
+	}
+	im.mu.Unlock()
 	return im.Summary(ctx, imp.ID)
 }
 
@@ -425,6 +436,7 @@ type importRow struct {
 	desc       string
 	categoryID *int64
 	hash       string
+	accountID  int64 // só nos repetidos guardados
 }
 
 // reSkipLine: linhas com valor que normalmente não são movimento (a IA as ignora com razão).
@@ -494,9 +506,9 @@ func (im *Importer) categoryFor(ctx context.Context, kind Kind, desc, captionTag
 
 // dedupe tira as linhas que já estão no bot: a mesma marca de uma importação anterior, ou um
 // lançamento do mesmo tipo, valor e dia com descrição parecida (cada um absorve uma linha só).
-func (im *Importer) dedupe(ctx context.Context, accountID int64, rows []importRow) ([]importRow, int, error) {
+func (im *Importer) dedupe(ctx context.Context, accountID int64, rows []importRow) ([]importRow, []ImportDuplicate, error) {
 	if len(rows) == 0 {
-		return rows, 0, nil
+		return rows, nil, nil
 	}
 	hashes := make([]string, len(rows))
 	for i, r := range rows {
@@ -504,7 +516,7 @@ func (im *Importer) dedupe(ctx context.Context, accountID int64, rows []importRo
 	}
 	existing, err := im.store.ExistingImportLineHashes(ctx, sqlcgen.ExistingImportLineHashesParams{AccountID: accountID, Hashes: hashes})
 	if err != nil {
-		return nil, 0, fmt.Errorf("app: marcas de linha: %w", err)
+		return nil, nil, fmt.Errorf("app: marcas de linha: %w", err)
 	}
 	known := map[string]bool{}
 	for _, h := range existing {
@@ -513,17 +525,17 @@ func (im *Importer) dedupe(ctx context.Context, accountID int64, rows []importRo
 
 	used := map[int64]bool{}
 	out := rows[:0]
-	skipped := 0
+	var dups []ImportDuplicate
 	for _, r := range rows {
 		if known[r.hash] {
-			skipped++
+			dups = append(dups, importDuplicate(r, false))
 			continue
 		}
 		similar, err := im.ledger.store.FindSimilarTransactions(ctx, sqlcgen.FindSimilarTransactionsParams{
 			Kind: string(r.kind), DayStart: r.day.UTC(), DayEnd: r.day.AddDate(0, 0, 1).UTC(), AmountCents: r.cents,
 		})
 		if err != nil {
-			return nil, 0, fmt.Errorf("app: procurando lançamento repetido: %w", err)
+			return nil, nil, fmt.Errorf("app: procurando lançamento repetido: %w", err)
 		}
 		match := false
 		for _, s := range similar {
@@ -533,12 +545,12 @@ func (im *Importer) dedupe(ctx context.Context, accountID int64, rows []importRo
 			}
 		}
 		if match {
-			skipped++
+			dups = append(dups, importDuplicate(r, true))
 			continue
 		}
 		out = append(out, r)
 	}
-	return out, skipped, nil
+	return out, dups, nil
 }
 
 // Summary é o resumo de uma importação, com as linhas não entendidas se ainda estiverem na memória.
@@ -571,6 +583,7 @@ func (im *Importer) Summary(ctx context.Context, id int64) (ImportSummary, error
 	}
 	im.mu.Lock()
 	s.Failed = im.failed[id]
+	s.Duplicates = slices.Clone(im.dups[id])
 	im.mu.Unlock()
 	return s, nil
 }
@@ -616,6 +629,7 @@ func (im *Importer) Undo(ctx context.Context, id int64) (int64, error) {
 func (im *Importer) forgetFailed(id int64) {
 	im.mu.Lock()
 	delete(im.failed, id)
+	delete(im.dups, id)
 	im.mu.Unlock()
 }
 

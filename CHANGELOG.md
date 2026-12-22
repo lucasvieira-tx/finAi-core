@@ -18,6 +18,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   ✅ Importar tudo, ⚠️ linhas que não entendi e `/importacoes` com ↩️ Desfazer. Migration 00010
   (`imports`), variáveis `IMPORT_ENABLED`, `IMPORT_OWNER_NAMES`, `IMPORT_MAX_LINES`
   ([0041](docs/changes/0041-fase-9-importacao.md))
+- Revisão da importação pendente: 🏷️ Revisar por categoria (linhas paginadas, trocar uma linha ou
+  mover a categoria inteira, cada troca ensina a regra) e 🔁 Repetidos com ➕ para incluir de volta
+  uma linha que só parecia repetida ([0042](docs/changes/0042-fase-9-revisao.md))
 
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,
