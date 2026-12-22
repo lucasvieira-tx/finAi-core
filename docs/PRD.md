@@ -49,10 +49,12 @@ no app de mensagens que você já usa o dia todo.
 9. **Relatórios**: resumo semanal e mensal automático, relatório sob demanda, exportação
    **CSV** e **PDF**, gráficos em imagem
 10. Editar, excluir e desfazer lançamentos
+11. **Painel local** no navegador, só leitura (ADR 0018): KPIs, para onde vai o dinheiro,
+    compromissos, pontos de atenção; também como arquivo HTML pelo bot
 
 ### 4.2 Fora do escopo (por ora)
 
-- Dashboard web (os relatórios pelo Telegram bastam)
+- Site público na internet, login ou edição pelo navegador (o painel é local e só leitura, ADR 0018)
 - Multiusuário ou compartilhamento familiar
 - Integração bancária automática (Open Finance)
 - Investimentos e cotações
@@ -133,6 +135,13 @@ fica registrado.
 - **Resumo semanal** automático (domingo à noite) e **mensal** (dia 1).
 - `/relatorio [mês]`: texto + gráfico (pizza por categoria, barras de evolução) + insights.
 - `/exportar [período] [csv|pdf]`: arquivo enviado no chat.
+
+### RF-11 Painel local (ADR 0018)
+- `/painel` manda o link do painel, que abre só na máquina que roda o app (na VPS, por túnel SSH).
+- Abas: visão geral (KPIs), para onde vai, compromissos, atenção e lançamentos; filtros de mês,
+  conta e categoria; clique num gráfico abre os lançamentos.
+- Pontos de atenção por regras no código; comentários da IA só quando pedidos.
+- `/painel arquivo [mês]`: o mesmo painel num HTML único (e `resumido`, sem descrições e contas).
 
 ## 7. Requisitos não funcionais
 

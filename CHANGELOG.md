@@ -6,6 +6,35 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
 
 ## [Não lançado]
 
+## [1.2.0] - 2026-12-22 — Fase 10: painel financeiro local
+**Sem migration.** Variáveis novas: `DASHBOARD_ENABLED` (padrão `false`), `DASHBOARD_TOKEN`,
+`DASHBOARD_URL`. Veja "Da 1.1.0 para a 1.2.0" e "Painel" em `docs/OPERATIONS.md`. Rollback para
+1.1.0: seguro.
+
+### Adicionado
+- ADR 0018 (painel financeiro local no navegador), aceita, e plano da Fase 10
+  ([0045](docs/changes/0045-fase-10-plano.md))
+- Painel local: `/painel` no bot manda o link; aba Visão geral com KPIs (sobra, taxa de poupança,
+  patrimônio, reserva, comprometido), patrimônio por conta e filtros; token que vira cookie,
+  checagem de `Host` e CSP estrita. `DASHBOARD_ENABLED`/`DASHBOARD_TOKEN`/`DASHBOARD_URL`
+  ([0046](docs/changes/0046-fase-10-base.md))
+- Painel: gráficos em SVG próprio (receitas × despesas, patrimônio, fixo × variável, categorias
+  com a média) e a aba Para onde vai, com tendência por categoria, mapa de calor por dia,
+  maiores gastos e onde você mais gasta ([0047](docs/changes/0047-fase-10-graficos.md))
+- Painel: aba Compromissos com faturas, parcelas futuras, contas dos próximos 30 dias e o saldo
+  previsto ([0048](docs/changes/0048-fase-10-compromissos.md))
+- Painel: aba Atenção (e os 3 principais na Visão geral) com regras fixas: categoria acima da
+  média, orçamentos, sobra negativa, reserva, comprometido, recorrência mais cara, gasto fora do
+  padrão e possível assinatura não cadastrada ([0049](docs/changes/0049-fase-10-atencao.md))
+- Painel: aba Lançamentos (tipo, descrição, páginas), cliques dos gráficos e dos pontos de atenção
+  levando à lista filtrada e "Gerar comentários" com a IA só quando pedido
+  ([0050](docs/changes/0050-fase-10-detalhes.md))
+- `/painel arquivo [mês] [resumido]` e botões 📄: o painel do mês num HTML único que abre sem
+  servidor nem internet; o resumido não tem descrições nem contas
+  ([0051](docs/changes/0051-fase-10-arquivo.md))
+- Guia de uso (painel), operação (rodar local, túnel SSH, atualizar para 1.2.0), segurança e
+  arquitetura ([0052](docs/changes/0052-fase-10-guia.md))
+
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,
 `import_merge_id`; `source = 'import'`). Variáveis novas, todas com padrão: `IMPORT_ENABLED`,

@@ -1,6 +1,6 @@
 # Guia de uso do finAi
 
-Tudo o que dá para fazer no bot, com exemplos. Vale para a versão 1.1.0 (veja `VERSION`).
+Tudo o que dá para fazer no bot, com exemplos. Vale para a versão 1.2.0 (veja `VERSION`).
 
 > O bot só responde ao dono (`TELEGRAM_ALLOWED_USER_ID`) e só no chat privado. Em grupos ou para
 > outras pessoas ele fica calado.
@@ -18,9 +18,10 @@ Tudo o que dá para fazer no bot, com exemplos. Vale para a versão 1.1.0 (veja 
 9. [Recorrências](#9-recorrências)
 10. [Relatórios e exportação](#10-relatórios-e-exportação)
 11. [Importar extratos em PDF](#11-importar-extratos-em-pdf)
-12. [Mensagens automáticas](#12-mensagens-automáticas)
-13. [Uso da IA e saúde do bot](#13-uso-da-ia-e-saúde-do-bot)
-14. [Referência rápida](#14-referência-rápida)
+12. [Painel financeiro](#12-painel-financeiro)
+13. [Mensagens automáticas](#13-mensagens-automáticas)
+14. [Uso da IA e saúde do bot](#14-uso-da-ia-e-saúde-do-bot)
+15. [Referência rápida](#15-referência-rápida)
 
 ---
 
@@ -503,7 +504,70 @@ transferências dela reaproveitaram voltam. Um ajuste do saldo inicial não volt
 
 ---
 
-## 12. Mensagens automáticas
+## 12. Painel financeiro
+
+Uma página com KPIs, gráficos, compromissos e pontos de atenção. Ela só mostra dados: lance e
+edite pelo bot. Precisa de `DASHBOARD_ENABLED=true` no `.env` (veja
+[OPERATIONS](OPERATIONS.md#painel)).
+
+### /painel
+
+```
+/painel
+```
+
+O bot manda o link (`http://127.0.0.1:8080/painel?t=…`):
+- O link abre só no navegador da máquina que roda o finAi. Na VPS, abra antes o túnel SSH do
+  guia de operação.
+- Ao abrir, o token sai da barra de endereço e vira um cookie de 12 h.
+- Sem `DASHBOARD_TOKEN`, o link muda quando o app reinicia: peça `/painel` de novo.
+
+No topo ficam os filtros: mês (até 24 meses atrás), conta e categoria. As abas:
+
+| Aba | O que mostra |
+|---|---|
+| **Visão geral** | Receitas, despesas, sobra (e % da receita), patrimônio, reserva (meses que o saldo das contas cobre a despesa média), comprometido (% da renda já tomada por faturas, parcelas e contas fixas); os 3 pontos de atenção principais; os comentários da IA; receitas × despesas e patrimônio em 12 meses; saldo por conta |
+| **Para onde vai** | Categorias do mês contra a média de 3 meses (e a tendência de 12 meses), fixo × variável, gasto por dia, maiores gastos e lugares onde você mais gasta |
+| **Compromissos** | Saldo previsto nos próximos 30 dias, faturas abertas e fechadas, contas fixas a vencer, parcelas dos próximos meses |
+| **Atenção** | Todos os pontos de atenção, do mais grave ao mais leve |
+| **Lançamentos** | A lista do mês, com tipo e "descrição contém" |
+
+Para chegar aos lançamentos:
+- clique numa barra de categoria ou num ponto de atenção para ver a lista filtrada;
+- clique no nome da categoria na tabela para abrir as subcategorias.
+
+**Pontos de atenção** são regras fixas, sem IA, e cada um mostra o número que o explica:
+- categoria ≥ 30% acima da média de 3 meses;
+- orçamento em 80%, estourado ou no ritmo de passar;
+- mês com despesa maior que a receita;
+- reserva abaixo de 3 meses;
+- comprometido acima de 30% da renda;
+- conta fixa que ficou mais cara;
+- gasto 3× acima do normal da categoria;
+- gasto que se repete todo mês e ainda não é uma recorrência ("cadastre com `/recorrente`").
+
+**Comentários da IA:** o botão **Gerar comentários** (Visão geral) pede à IA 3 a 5 frases
+sobre o mês. Ela vê só os totais e as categorias, nunca descrições nem contas. Só chama a IA
+quando você clica, e conta no `/uso` como insights.
+
+### /painel arquivo
+
+```
+/painel arquivo
+/painel arquivo mês passado
+/painel arquivo 03/2026 resumido
+```
+
+Manda o painel do mês como um arquivo `.html` que abre em qualquer navegador, inclusive no
+celular e sem internet. Os botões **📄 Arquivo do mês** e **📄 Resumido** do `/painel` fazem o
+mesmo para o mês atual.
+- O arquivo traz as abas Visão geral, Para onde vai, Compromissos e Atenção.
+- É uma foto do momento: o rodapé diz quando foi gerado.
+- O **resumido** não tem descrições, contas nem lugares. Use esse para mostrar a alguém.
+
+---
+
+## 13. Mensagens automáticas
 
 | Quando | O quê |
 |---|---|
@@ -518,7 +582,7 @@ Os resumos podem ser desligados no `.env` (veja `.env.example`).
 
 ---
 
-## 13. Uso da IA e saúde do bot
+## 14. Uso da IA e saúde do bot
 
 ### /uso
 
@@ -554,7 +618,7 @@ use os comandos.
 
 ---
 
-## 14. Referência rápida
+## 15. Referência rápida
 
 | Comando | Para quê | Exemplo |
 |---|---|---|
@@ -582,6 +646,8 @@ use os comandos.
 | `/recorrentes` | Pausar/excluir recorrências | `/recorrentes` |
 | `/relatorio` | Relatório com gráficos | `/relatorio mês passado` |
 | `/exportar` | CSV ou PDF | `/exportar 2025 csv` |
+| `/painel` | Painel no navegador | `/painel` |
+| `/painel arquivo` | Painel num arquivo HTML | `/painel arquivo mês passado resumido` |
 | `/uso` | Consumo da IA | `/uso` |
 | `/status` | Saúde do bot | `/status` |
 | `/ajuda` | Lista de comandos | `/ajuda` |

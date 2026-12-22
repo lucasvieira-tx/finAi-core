@@ -54,3 +54,11 @@ func TestUntilNext(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenToNetwork(t *testing.T) {
+	for addr, want := range map[string]bool{":8080": true, "0.0.0.0:8080": true, "[::]:8080": true, "127.0.0.1:8080": false, "localhost:8080": false, "x": false} {
+		if got := openToNetwork(addr); got != want {
+			t.Errorf("openToNetwork(%q) = %v", addr, got)
+		}
+	}
+}

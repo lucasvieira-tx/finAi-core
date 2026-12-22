@@ -44,3 +44,18 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0035 | [Limites de mensagens e de IA por minuto](0035-fase-8-limites.md) | 8 | 1.0.0 | `feat/f8-limites` |
 | 0036 | [Revisão de segurança e endurecimento](0036-fase-8-seguranca.md) | 8 | 1.0.0 | `chore/f8-seguranca` |
 | 0037 | [Guia de operação e versão 1.0.0](0037-fase-8-operacao.md) | 8 | 1.0.0 | `docs/f8-operacao` |
+| 0038 | [Guia de uso do bot](0038-guia-de-uso.md) | 9 | 1.0.0 | `docs/guia-de-uso` |
+| 0039 | [Plano da Fase 9 (importação de extratos)](0039-fase-9-plano.md) | 9 | 1.1.0 | `docs/f9-plano` |
+| 0040 | [Leitura do PDF e máscaras](0040-fase-9-leitura.md) | 9 | 1.1.0 | `feat/f9-leitura` |
+| 0041 | [Importação de extratos no bot](0041-fase-9-importacao.md) | 9 | 1.1.0 | `feat/f9-importacao` |
+| 0042 | [Revisar a importação por categoria](0042-fase-9-revisao.md) | 9 | 1.1.0 | `feat/f9-revisao` |
+| 0043 | [Transferências, saldo e fatura na importação](0043-fase-9-contas.md) | 9 | 1.1.0 | `feat/f9-contas` |
+| 0044 | [Guia, operação, segurança e versão 1.1.0](0044-fase-9-guia.md) | 9 | 1.1.0 | `docs/f9-guia` |
+| 0045 | [Plano da Fase 10 (painel local)](0045-fase-10-plano.md) | 10 | 1.2.0 | `docs/f10-plano` |
+| 0046 | [Base do painel local](0046-fase-10-base.md) | 10 | 1.2.0 | `feat/f10-base` |
+| 0047 | [Gráficos e a aba "Para onde vai"](0047-fase-10-graficos.md) | 10 | 1.2.0 | `feat/f10-graficos` |
+| 0048 | [Aba Compromissos](0048-fase-10-compromissos.md) | 10 | 1.2.0 | `feat/f10-compromissos` |
+| 0049 | [Pontos de atenção](0049-fase-10-atencao.md) | 10 | 1.2.0 | `feat/f10-atencao` |
+| 0050 | [Lançamentos, cliques e comentários da IA](0050-fase-10-detalhes.md) | 10 | 1.2.0 | `feat/f10-detalhes` |
+| 0051 | [Painel em arquivo pelo bot](0051-fase-10-arquivo.md) | 10 | 1.2.0 | `feat/f10-arquivo` |
+| 0052 | [Guia, operação, segurança e versão 1.2.0](0052-fase-10-guia.md) | 10 | 1.2.0 | `docs/f10-guia` |

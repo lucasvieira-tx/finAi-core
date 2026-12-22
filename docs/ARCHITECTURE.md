@@ -1,6 +1,6 @@
 # Arquitetura
 
-> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21; atualizada na 1.1.0).
+> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21; atualizada na 1.2.0).
 
 ## Visão geral
 
@@ -16,6 +16,7 @@ Telegram Bot API ◀─▶│ transport/telegram ─▶ app/ (casos de uso) ─�
                     │   │      └─ lê ~/finai/backups/status.json (backup/) ◀────────────────┼───────────────────────┘
                     │   └── report/ (PNG, CSV, PDF)                                         │
                     │ httpserver/ (/healthz: banco + agendador; batimento ─▶ HEARTBEAT_URL) │
+                    │   └── dashboard/ (/painel, só 127.0.0.1 + token; lê app.Ledger)      │
                     │ logger/ (JSON mascarado; Alerter: erro ─▶ 🚨 no Telegram)             │
                     └───────────────────────────────────────────────────────────────────────┘
 ```
@@ -41,6 +42,8 @@ internal/
   scheduler/                 # agendador com job_runs (uma vez por período)
   report/                    # gráficos PNG, CSV, PDF
   backup/                    # lê o status.json/restore.json do contêiner de backup
+  dashboard/                 # painel local (ADR 0018): segurança, abas, templates, arquivo HTML
+    chart/                   # gráficos SVG (colunas, linha, barras, sparkline)
   statement/                 # texto do extrato em PDF → linhas de movimento mascaradas (ADR 0017)
 migrations/                  # SQL versionado (goose), embutido no binário via embed.FS
 deploy/                      # docker-compose.prod.yml, guia da VPS, .env.example
@@ -49,8 +52,8 @@ docs/                        # toda a documentação (OPERATIONS e SECURITY incl
 ```
 
 **Regra de dependência:** `transport` → `app` → `domain`; `app` usa as interfaces de `store` e
-`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. `report`, `statement` e `backup` só
-recebem ou leem dados prontos (não acessam banco nem IA). Isso permite testar os casos de uso com
+`ai`, definidas em `app`. O `domain` não importa nada de infraestrutura. `report`, `statement`, `backup` e
+`dashboard/chart` só recebem ou leem dados prontos (não acessam banco nem IA). Isso permite testar os casos de uso com
 fakes.
 
 ## Fluxo principal: registrar um gasto por texto
@@ -76,6 +79,17 @@ fakes.
 4. Resumo → revisão por categoria, transferências entre contas (`import_merge_id`), repetidos →
    ✅ `Confirm` (o lado reaproveitado sai) → comparação com o saldo final do extrato
 5. `/importacoes` → ↩️ `Undo` exclui o lote e devolve o que foi reaproveitado
+
+## Painel (ADR 0018)
+
+1. `/painel` → link `http://127.0.0.1:8080/painel?t=<token>` só no chat do dono
+2. `dashboard.Handler.ServeHTTP`: `Host` local, token na URL → cookie + 303 sem o token; sem
+   token ou errado → 404; só `GET` (o `POST` dos comentários tem CSRF próprio); CSP e cabeçalhos
+3. `app.Ledger.Dashboard(DashboardQuery)` calcula tudo em Go a partir de três consultas
+   (`queries/dashboard.sql`): 12 meses de lançamentos confirmados, saldos por mês e conta,
+   parcelas futuras. Os pontos de atenção (`app/attention.go`) são uma função pura
+4. Templates `html/template` + SVG do `chart` (sem JS de terceiros, sem estilo inline)
+5. `/painel arquivo` → `RenderFile`: os mesmos templates num HTML único com CSS/JS dentro
 
 ## Operação
 

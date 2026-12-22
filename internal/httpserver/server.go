@@ -20,15 +20,16 @@ type HealthChecker interface {
 // Server é o servidor HTTP do app.
 type Server struct {
 	srv    *http.Server
+	mux    *http.ServeMux
 	log    *slog.Logger
 	checks []HealthChecker
 }
 
 // New cria o servidor em addr com os health checks dados.
 func New(addr, version string, log *slog.Logger, checks ...HealthChecker) *Server {
-	s := &Server{log: log, checks: checks}
-
 	mux := http.NewServeMux()
+	s := &Server{log: log, checks: checks, mux: mux}
+
 	mux.HandleFunc("GET /healthz", s.handleHealth(version))
 
 	s.srv = &http.Server{
@@ -40,6 +41,12 @@ func New(addr, version string, log *slog.Logger, checks ...HealthChecker) *Serve
 		IdleTimeout:       60 * time.Second,
 	}
 	return s
+}
+
+// Mount serve h em prefix e em tudo abaixo dele (ex.: o painel, ADR 0018). Chame antes de Run.
+func (s *Server) Mount(prefix string, h http.Handler) {
+	s.mux.Handle(prefix, h)
+	s.mux.Handle(prefix+"/", h)
 }
 
 // Handler expõe o roteador (usado em testes).

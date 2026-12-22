@@ -1,0 +1,75 @@
+{{define "spending"}}{{template "top" .}}
+{{template "spendingBody" .}}
+{{template "bottom" .}}{{end}}
+
+{{define "spendingBody"}}{{$p := .}}
+<section class="card" aria-labelledby="cat-h">
+  <h2 id="cat-h">{{if .D.Category}}Subcategorias de {{.D.Category}}{{else}}Categorias{{end}} no mês</h2>
+  {{with .CategoryChart}}
+    <p class="note">A barra é o gasto do mês; o traço tracejado, a média dos 3 meses anteriores.{{if not $p.File}} Clique numa barra para ver os lançamentos{{if not $p.Q.Category}}, ou no nome na tabela para ver as subcategorias{{end}}.{{end}}</p>
+    {{.}}
+  {{else}}<p class="empty">Nenhuma despesa no mês.</p>{{end}}
+  {{if .D.Categories}}
+  <table class="table">
+  <thead><tr><th scope="col">Categoria</th><th scope="col" class="num">No mês</th><th scope="col" class="num opt">Mês anterior</th><th scope="col" class="num opt">Média 3 meses</th><th scope="col" class="num">vs. média</th><th scope="col">12 meses</th></tr></thead>
+  <tbody>
+  {{range .D.Categories}}{{$c := change .Cents .AvgCents false "média de 3 meses:"}}
+  <tr><th scope="row">{{if and (not $p.File) (not $p.Q.Category) .ID}}<a href="{{$p.With $p.Tab.Path "cat" .ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</th><td class="num">{{brl .Cents}}</td><td class="num opt">{{brl .PrevCents}}</td><td class="num opt">{{brl .AvgCents}}</td>
+  <td class="num"><span class="delta {{$c.Class}}">{{or $c.Text "—"}}</span></td><td>{{$p.Spark .}}</td></tr>
+  {{end}}
+  </tbody>
+  <tfoot><tr><th scope="row">Total</th><td class="num">{{brl .D.Expense}}</td><td class="num opt">{{brl .D.PrevExpense}}</td><td class="num opt">{{brl .D.AvgExpense}}</td><td></td><td></td></tr></tfoot>
+  </table>
+  {{end}}
+</section>
+
+<div class="grid2">
+<section class="card" aria-labelledby="fix-h">
+  <h2 id="fix-h">Fixo e variável</h2>
+  <p class="note">Fixo = recorrências e parcelas{{if .D.Expense}}; neste mês, {{pctOf (lastFixed .D) .D.Expense}}% das despesas{{end}}.</p>
+  <ul class="legend"><li><span class="key f1"></span>Fixas</li><li><span class="key f2"></span>Variáveis</li></ul>
+  {{.FixedChart}}
+  <details class="data"><summary>Ver em tabela</summary>
+  <table class="table"><thead><tr><th scope="col">Mês</th><th scope="col" class="num">Fixas</th><th scope="col" class="num">Variáveis</th></tr></thead>
+  <tbody>{{range .D.Months}}<tr><th scope="row">{{month .Month}}</th><td class="num">{{brl .Fixed}}</td><td class="num">{{brl (sub .Expense .Fixed)}}</td></tr>{{end}}</tbody></table>
+  </details>
+</section>
+
+<section class="card" aria-labelledby="heat-h">
+  <h2 id="heat-h">Gasto por dia</h2>
+  {{$top := .HeatTop}}
+  {{if .D.Calendar}}<table class="cal">
+  <thead><tr>{{range $i, $_ := index .D.Calendar 0}}<th scope="col">{{weekday $i}}</th>{{end}}</tr></thead>
+  <tbody>
+  {{range .D.Calendar}}<tr>{{range .}}
+    {{if not .InMonth}}<td class="out"></td>
+    {{else if .Future}}<td class="future">{{.Day.Day}}</td>
+    {{else}}<td class="{{heat .Cents $top}}" title="{{day .Day}}: {{brl .Cents}}{{if .Count}} em {{.Count}} {{if eq .Count 1}}gasto{{else}}gastos{{end}}{{end}}">{{.Day.Day}}</td>{{end}}
+  {{end}}</tr>
+  {{end}}
+  </tbody>
+  </table>{{end}}
+  <div class="scale" aria-hidden="true">menos <span class="sw q0"></span><span class="sw q1"></span><span class="sw q2"></span><span class="sw q3"></span><span class="sw q4"></span><span class="sw q5"></span> mais{{if $top}} (maior dia: {{brl $top}}){{end}}</div>
+</section>
+</div>
+
+<div class="grid2">
+<section class="card" aria-labelledby="big-h">
+  <h2 id="big-h">Maiores gastos</h2>
+  {{if .D.Largest}}
+  <table class="table"><thead><tr><th scope="col">Dia</th>{{if not .Summary}}<th scope="col">Descrição</th>{{end}}<th scope="col" class="opt">Categoria</th><th scope="col" class="num">Valor</th></tr></thead>
+  <tbody>{{range .D.Largest}}<tr><td>{{day .OccurredAt}}</td>{{if not $p.Summary}}<th scope="row">{{.Description}}</th>{{end}}<td class="opt">{{.Root}}</td><td class="num">{{brl .Cents}}</td></tr>{{end}}</tbody></table>
+  {{else}}<p class="empty">Nenhuma despesa no mês.</p>{{end}}
+</section>
+{{if not .Summary}}
+<section class="card" aria-labelledby="where-h">
+  <h2 id="where-h">Onde você mais gasta</h2>
+  <p class="note">Por descrição parecida (sem números nem pontuação).</p>
+  {{if .D.Places}}
+  <table class="table"><thead><tr><th scope="col">Descrição</th><th scope="col" class="num">Vezes</th><th scope="col" class="num">Total</th></tr></thead>
+  <tbody>{{range .D.Places}}<tr><th scope="row">{{.Description}}</th><td class="num">{{.Count}}</td><td class="num">{{brl .Cents}}</td></tr>{{end}}</tbody></table>
+  {{else}}<p class="empty">Nenhuma despesa no mês.</p>{{end}}
+</section>
+{{end}}
+</div>
+{{end}}

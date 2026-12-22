@@ -1,0 +1,24 @@
+{{define "transactions"}}{{template "top" .}}{{$p := .}}
+<section class="card" aria-labelledby="tx-h">
+  <h2 id="tx-h">Lançamentos{{if .Q.Text}} com “{{.Q.Text}}”{{end}}</h2>
+  {{if .Txs}}
+  <table class="table">
+  <thead><tr><th scope="col">Dia</th><th scope="col">Descrição</th><th scope="col" class="opt">Categoria</th><th scope="col" class="opt">Conta</th><th scope="col" class="num">Valor</th></tr></thead>
+  <tbody>
+  {{range .Txs}}<tr>
+    <td>{{day .OccurredAt}}</td>
+    <th scope="row">{{.Description}}{{if .Installment}} <span class="muted">({{.InstallmentN}}/{{.InstallmentTotal}})</span>{{end}}</th>
+    <td class="opt">{{if .CategoryID}}<a href="{{$p.TxLink "cat" .CategoryID}}">{{.CategoryLabel}}</a>{{else}}{{.CategoryLabel}}{{end}}</td>
+    <td class="opt">{{.Account}}{{if .ToAccount}} → {{.ToAccount}}{{end}}</td>
+    <td class="num{{if eq .Kind "income"}} positive{{end}}">{{if eq .Kind "income"}}+{{else if eq .Kind "expense"}}−{{end}}{{brl .AmountCents}}</td>
+  </tr>{{end}}
+  </tbody>
+  </table>
+  <nav class="pager" aria-label="Páginas">
+    {{if .Q.Page}}<a href="{{.PageLink (add .Q.Page -1)}}">← Anteriores</a>{{end}}
+    <span class="muted">página {{add .Q.Page 1}}</span>
+    {{if .More}}<a href="{{.PageLink (add .Q.Page 1)}}">Próximos →</a>{{end}}
+  </nav>
+  {{else}}<p class="empty">Nenhum lançamento confirmado com esses filtros em {{.MonthLabel}}.</p>{{end}}
+</section>
+{{template "bottom" .}}{{end}}

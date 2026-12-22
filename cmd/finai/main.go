@@ -23,6 +23,7 @@ import (
 	"github.com/lucasvieira-tx/finAi-core/internal/ai"
 	"github.com/lucasvieira-tx/finAi-core/internal/app"
 	"github.com/lucasvieira-tx/finAi-core/internal/config"
+	"github.com/lucasvieira-tx/finAi-core/internal/dashboard"
 	"github.com/lucasvieira-tx/finAi-core/internal/httpserver"
 	"github.com/lucasvieira-tx/finAi-core/internal/logger"
 	"github.com/lucasvieira-tx/finAi-core/internal/scheduler"
@@ -149,6 +150,27 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 		})
 	}
 
+	// Painel local (ADR 0018): só leitura, no mesmo servidor HTTP.
+	var panel *dashboard.Handler
+	if cfg.DashboardEnabled {
+		var err error
+		opts := dashboard.Options{Token: cfg.DashboardToken, Log: log}
+		if cfg.AIEnabled() {
+			opts.AI = aiClient // "Gerar comentários" (ADR 0018 §5); sem IA, o botão não aparece
+		}
+		if panel, err = dashboard.New(ledger, opts); err != nil {
+			return err
+		}
+		telegram.RegisterDashboard(dispatcher, telegram.DashboardOptions{
+			URL: panel.URL(cfg.DashboardURL), FixedToken: cfg.DashboardToken != "",
+			File: panel, Clock: ledger,
+		})
+		if openToNetwork(cfg.HTTPAddr) && !inContainer() {
+			log.Warn("painel ligado com HTTP_ADDR aceitando a rede: use HTTP_ADDR=127.0.0.1:8080", "addr", cfg.HTTPAddr)
+		}
+		log.Info("painel ligado (/painel no bot)")
+	}
+
 	// Agendador (ADR 0015): sem jobs, com SCHEDULER_ENABLED=false.
 	sched := scheduler.New(store.Queries, log, nil)
 	status := telegram.Status{
@@ -173,6 +195,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 	}
 
 	srv := httpserver.New(cfg.HTTPAddr, version.Version, log, checks...)
+	if panel != nil {
+		srv.Mount(dashboard.Prefix, panel)
+	}
 
 	if cfg.SchedulerEnabled {
 		sched.Add(scheduler.Job{
@@ -234,6 +259,25 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 
 	log.Info("encerrado")
 	return nil
+}
+
+// openToNetwork indica um endereço que aceita conexões de fora da máquina (":8080", "0.0.0.0:8080").
+func openToNetwork(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	switch host {
+	case "", "0.0.0.0", "::":
+		return true
+	}
+	return false
+}
+
+// inContainer: no Docker, ":8080" é o normal (o compose publica só em 127.0.0.1 da máquina).
+func inContainer() bool {
+	_, err := os.Stat("/.dockerenv")
+	return err == nil
 }
 
 // untilNext é a janela de at até h horas depois da meia-noite do dia seguinte (mínimo 1h).

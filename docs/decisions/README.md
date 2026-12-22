@@ -24,3 +24,4 @@ Decisões estruturais **só passam a Aceita com aprovação do dono do projeto.*
 | 0015 | Orçamentos, recorrências e agendador próprio (`job_runs`) | Aceita |
 | 0016 | Backup automático, observabilidade pelo bot e limites de uso | Aceita |
 | 0017 | Importação de extratos em PDF (leitura local, máscaras antes da IA, importação pendente) | Aceita |
+| 0018 | Painel financeiro local no navegador (só leitura, token, SVG em Go, arquivo pelo bot) | Aceita |

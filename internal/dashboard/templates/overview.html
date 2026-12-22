@@ -1,0 +1,110 @@
+{{define "overview"}}{{template "top" .}}
+{{template "kpis" .}}
+{{template "topAttention" .}}
+{{template "comments" .}}
+{{template "evolution" .}}
+{{template "accounts" .}}
+{{template "bottom" .}}{{end}}
+
+{{define "kpis"}}{{$d := .D}}
+<section aria-labelledby="kpi-h">
+<h2 id="kpi-h" class="sr">Indicadores do mês</h2>
+<div class="kpis">
+  <div class="kpi">
+    <h3>Receitas</h3>
+    <p class="value">{{brl $d.Income}}</p>
+    {{template "deltas" (deltaPair $d.Income $d.PrevIncome $d.AvgIncome true $d.HasHistory)}}
+  </div>
+  <div class="kpi">
+    <h3>Despesas</h3>
+    <p class="value">{{brl $d.Expense}}</p>
+    {{template "deltas" (deltaPair $d.Expense $d.PrevExpense $d.AvgExpense false $d.HasHistory)}}
+  </div>
+  <div class="kpi">
+    <h3>Sobra</h3>
+    <p class="value{{if neg $d.Savings}} negative{{end}}">{{brl $d.Savings}}</p>
+    <p class="sub">{{if rateOK $d}}{{rate $d}}% da receita{{else}}sem receita no mês{{end}}</p>
+  </div>
+  <div class="kpi">
+    <h3>Patrimônio</h3>
+    <p class="value{{if neg $d.NetWorth}} negative{{end}}">{{brl $d.NetWorth}}</p>
+    <p class="sub">soma dos saldos{{if not $d.Partial}} no fim do mês{{end}}</p>
+  </div>
+  <div class="kpi">
+    <h3>Reserva</h3>
+    {{if reserveOK $d}}<p class="value">{{tenths (reserve $d)}} <span class="unit">meses</span></p>
+    <p class="sub">saldo das contas ÷ despesa média</p>
+    {{else}}<p class="value muted">—</p><p class="sub">sem despesas nos 3 meses anteriores</p>{{end}}
+  </div>
+  <div class="kpi">
+    <h3>Comprometido</h3>
+    {{if committedOK $d}}<p class="value">{{committed $d}}% <span class="unit">da renda</span></p>
+    {{else}}<p class="value">{{brl $d.Commitments.Total}}</p>{{end}}
+    <p class="sub">faturas, parcelas e contas fixas a vencer</p>
+  </div>
+</div>
+</section>
+{{end}}
+
+{{define "deltas"}}<p class="deltas">
+  {{with .Prev}}{{if .Text}}<span class="delta {{.Class}}" title="{{.Title}}">{{.Text}} <span class="vs">vs. mês anterior</span></span>{{end}}{{end}}
+  {{with .Avg}}{{if .Text}}<span class="delta {{.Class}}" title="{{.Title}}">{{.Text}} <span class="vs">vs. média de 3 meses</span></span>{{end}}{{end}}
+</p>{{end}}
+
+{{define "accounts"}}{{if not .Summary}}
+<section class="card" aria-labelledby="acc-h">
+<h2 id="acc-h">Patrimônio por conta</h2>
+{{if .D.Accounts}}
+<table class="table">
+<thead><tr><th scope="col">Conta</th><th scope="col">Tipo</th><th scope="col" class="num">Saldo</th></tr></thead>
+<tbody>
+{{range .D.Accounts}}<tr><th scope="row">{{.Name}}</th><td>{{accountType .Type}}</td><td class="num{{if neg .Cents}} negative{{end}}">{{brl .Cents}}</td></tr>
+{{end}}</tbody>
+<tfoot><tr><th scope="row">Total</th><td></td><td class="num">{{brl .D.NetWorth}}</td></tr></tfoot>
+</table>
+{{else}}<p class="empty">Nenhuma conta.</p>{{end}}
+</section>
+{{end}}{{end}}
+
+{{define "evolution"}}
+<div class="grid2">
+<section class="card" aria-labelledby="flow-h">
+  <h2 id="flow-h">Receitas e despesas</h2>
+  <ul class="legend"><li><span class="key f1"></span>Receitas</li><li><span class="key f2"></span>Despesas</li></ul>
+  {{.FlowChart}}
+  <details class="data"><summary>Ver em tabela</summary>
+  <table class="table"><thead><tr><th scope="col">Mês</th><th scope="col" class="num">Receitas</th><th scope="col" class="num">Despesas</th><th scope="col" class="num">Sobra</th></tr></thead>
+  <tbody>{{range .D.Months}}<tr><th scope="row">{{month .Month}}</th><td class="num">{{brl .Income}}</td><td class="num">{{brl .Expense}}</td><td class="num{{if lt .Income .Expense}} negative{{end}}">{{brl (sub .Income .Expense)}}</td></tr>{{end}}</tbody></table>
+  </details>
+</section>
+<section class="card" aria-labelledby="worth-h">
+  <h2 id="worth-h">Patrimônio</h2>
+  <p class="note">Soma dos saldos no fim de cada mês{{if .D.Account.ID}} (só {{.D.Account.Name}}){{end}}.</p>
+  {{.WorthChart}}
+  <details class="data"><summary>Ver em tabela</summary>
+  <table class="table"><thead><tr><th scope="col">Mês</th><th scope="col" class="num">Patrimônio</th></tr></thead>
+  <tbody>{{range .D.Months}}<tr><th scope="row">{{month .Month}}</th><td class="num{{if neg .NetWorth}} negative{{end}}">{{brl .NetWorth}}</td></tr>{{end}}</tbody></table>
+  </details>
+</section>
+</div>
+{{end}}
+
+{{define "comments"}}{{if or .CanComment .Comments}}
+<section class="card comments" id="comentarios" aria-labelledby="ai-h">
+  <h2 id="ai-h">Comentários da IA</h2>
+  {{with .Comments}}
+    {{if .Lines}}<ul>{{range .Lines}}<li>{{.}}</li>{{end}}</ul>
+    <p class="note after">Gerados em {{.At.Format "02/01 15:04"}} a partir dos totais do mês inteiro (sem descrições nem contas).</p>
+    {{else}}<p class="error">{{.Err}}</p>{{end}}
+  {{else}}
+    <p class="note">A IA comenta os totais do mês (receitas, despesas e categorias), sem ver descrições nem contas. Só gasta quando você pede.</p>
+  {{end}}
+  {{if and .CanComment (not .File)}}
+  <form method="post" action="/painel/comentarios">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="mes" value="{{.Q.Month.Format "2006-01"}}">
+    <button type="submit">{{if .Comments}}Gerar de novo{{else}}Gerar comentários{{end}}</button>
+  </form>
+  {{end}}
+</section>
+{{end}}{{end}}
