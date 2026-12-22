@@ -427,6 +427,7 @@ da IA sob demanda. Você pede o link com `/painel` no bot; o mesmo painel també
 HTML pelo Telegram. Decisões na [ADR 0018](decisions/0018-painel-local.md).
 - ✅ Plano e ADR 0018 aprovados ([0045](changes/0045-fase-10-plano.md))
 - ✅ `feat/f10-base` ([0046](changes/0046-fase-10-base.md))
+- ✅ `feat/f10-graficos` ([0047](changes/0047-fase-10-graficos.md))
 
 | Branch | Entrega |
 |---|---|

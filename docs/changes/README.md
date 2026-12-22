@@ -53,3 +53,4 @@ Nome: `NNNN-<slug>.md` (numeração sequencial). Use `TEMPLATE.md`.
 | 0044 | [Guia, operação, segurança e versão 1.1.0](0044-fase-9-guia.md) | 9 | 1.1.0 | `docs/f9-guia` |
 | 0045 | [Plano da Fase 10 (painel local)](0045-fase-10-plano.md) | 10 | 1.2.0 | `docs/f10-plano` |
 | 0046 | [Base do painel local](0046-fase-10-base.md) | 10 | 1.2.0 | `feat/f10-base` |
+| 0047 | [Gráficos e a aba "Para onde vai"](0047-fase-10-graficos.md) | 10 | 1.2.0 | `feat/f10-graficos` |

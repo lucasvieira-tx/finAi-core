@@ -196,3 +196,36 @@ func TestOverviewError(t *testing.T) {
 		t.Errorf("%d %q", w.Code, w.Body)
 	}
 }
+
+func TestSpending(t *testing.T) {
+	h, src := newHandler(t)
+	d := sample()
+	for i := range 12 {
+		d.Months = append(d.Months, app.DashMonth{Month: time.Date(2025, time.Month(12+i), 1, 0, 0, 0, 0, sp), Income: 1000000, Expense: 800000, Fixed: 300000, NetWorth: int64(i) * 100000})
+	}
+	d.Categories = []app.DashCategory{{ID: 7, Name: "Alimentação", Cents: 124000, PrevCents: 100000, AvgCents: 90000, Trend: make([]int64, 12)}}
+	d.Largest = []app.DashboardTx{{Description: "Mercado <x>", Root: "Alimentação", Cents: 50000, OccurredAt: time.Date(2026, 11, 3, 10, 0, 0, 0, sp)}}
+	d.Places = []app.Place{{Description: "Mercado", Cents: 90000, Count: 3}}
+	d.Calendar = [][7]app.HeatDay{{{Day: time.Date(2026, 11, 2, 0, 0, 0, 0, sp), InMonth: true, Cents: 50000, Count: 1}, {InMonth: true, Day: time.Date(2026, 11, 3, 0, 0, 0, 0, sp)}}}
+	src.d = d
+	w := get(h, "GET", "/painel/gastos?mes=2026-11", "127.0.0.1:8080", token)
+	if w.Code != 200 {
+		t.Fatalf("código %d: %s", w.Code, w.Body)
+	}
+	body := w.Body.String()
+	for _, want := range []string{
+		"Categorias no mês", `href="/painel/gastos?cat=7&amp;mes=2026-11"`, "▲ 38%", "Fixo e variável", "37% das despesas",
+		`class="q5" title="02/11: R$ 500,00 em 1 gasto"`, `class="q0"`, "Mercado &lt;x&gt;", "Onde você mais gasta", `aria-current="page"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("falta %q", want)
+		}
+	}
+	// resumo da visão geral com os gráficos
+	w = get(h, "GET", "/painel?mes=2026-11", "127.0.0.1:8080", token)
+	for _, want := range []string{"Receitas e despesas", "Ver em tabela", `<svg class="chart"`, "novembro de 2026 — Receitas"} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("visão geral: falta %q", want)
+		}
+	}
+}

@@ -1,5 +1,6 @@
 {{define "overview"}}{{template "top" .}}
 {{template "kpis" .}}
+{{template "evolution" .}}
 {{template "accounts" .}}
 {{template "bottom" .}}{{end}}
 
@@ -62,3 +63,26 @@
 {{else}}<p class="empty">Nenhuma conta.</p>{{end}}
 </section>
 {{end}}{{end}}
+
+{{define "evolution"}}
+<div class="grid2">
+<section class="card" aria-labelledby="flow-h">
+  <h2 id="flow-h">Receitas e despesas</h2>
+  <ul class="legend"><li><span class="key f1"></span>Receitas</li><li><span class="key f2"></span>Despesas</li></ul>
+  {{.FlowChart}}
+  <details class="data"><summary>Ver em tabela</summary>
+  <table class="table"><thead><tr><th scope="col">Mês</th><th scope="col" class="num">Receitas</th><th scope="col" class="num">Despesas</th><th scope="col" class="num">Sobra</th></tr></thead>
+  <tbody>{{range .D.Months}}<tr><th scope="row">{{month .Month}}</th><td class="num">{{brl .Income}}</td><td class="num">{{brl .Expense}}</td><td class="num{{if lt .Income .Expense}} negative{{end}}">{{brl (sub .Income .Expense)}}</td></tr>{{end}}</tbody></table>
+  </details>
+</section>
+<section class="card" aria-labelledby="worth-h">
+  <h2 id="worth-h">Patrimônio</h2>
+  <p class="note">Soma dos saldos no fim de cada mês{{if .D.Account.ID}} (só {{.D.Account.Name}}){{end}}.</p>
+  {{.WorthChart}}
+  <details class="data"><summary>Ver em tabela</summary>
+  <table class="table"><thead><tr><th scope="col">Mês</th><th scope="col" class="num">Patrimônio</th></tr></thead>
+  <tbody>{{range .D.Months}}<tr><th scope="row">{{month .Month}}</th><td class="num{{if neg .NetWorth}} negative{{end}}">{{brl .NetWorth}}</td></tr>{{end}}</tbody></table>
+  </details>
+</section>
+</div>
+{{end}}

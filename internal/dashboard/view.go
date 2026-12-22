@@ -29,6 +29,7 @@ type tab struct {
 
 var tabs = []tab{
 	{Path: "", Name: "Visão geral", Short: "Geral", tmpl: "overview"},
+	{Path: "/gastos", Name: "Para onde vai", Short: "Gastos", tmpl: "spending"},
 }
 
 // Query são os filtros da URL (?mes=2026-11&conta=3&cat=7).
@@ -210,6 +211,25 @@ var funcs = template.FuncMap{
 	"committedOK": func(d app.Dashboard) bool { _, ok := d.CommittedPct(); return ok },
 	"committed":   func(d app.Dashboard) int64 { v, _ := d.CommittedPct(); return v },
 	"accountType": accountType,
+	"heat":        heatClass,
+	"sub":         func(a, b int64) int64 { return a - b },
+	"weekday":     func(i int) string { return [...]string{"seg", "ter", "qua", "qui", "sex", "sáb", "dom"}[i] },
+	"pctOf":       pctOf,
+	"lastFixed":   lastFixed,
+}
+
+func pctOf(part, total int64) int64 {
+	if total <= 0 {
+		return 0
+	}
+	return (part*100 + total/2) / total
+}
+
+func lastFixed(d app.Dashboard) int64 {
+	if len(d.Months) == 0 {
+		return 0
+	}
+	return d.Months[len(d.Months)-1].Fixed
 }
 
 func parseTemplates() (*template.Template, error) {

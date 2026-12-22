@@ -83,9 +83,9 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem 2rem; }
 .context { color: var(--ink-2); margin: 1rem 0; }
 .context strong { color: var(--ink); }
 
-.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .kpi, .card { background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 1rem; }
-.kpi .value { font-size: 1.6rem; font-weight: 650; margin: .35rem 0 .15rem; }
+.kpi .value { font-size: 1.45rem; font-weight: 650; margin: .35rem 0 .15rem; white-space: nowrap; }
 .kpi .unit { font-size: .9rem; font-weight: 500; color: var(--ink-2); }
 .kpi .sub, .deltas { margin: 0; font-size: .82rem; color: var(--ink-2); }
 .deltas { display: flex; flex-direction: column; gap: .1rem; }
@@ -113,7 +113,11 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem 2rem; }
   .tabs .short { display: inline; }
   main, .filters, .foot { padding-left: .75rem; padding-right: .75rem; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
-  .kpi .value { font-size: 1.25rem; }
+  .kpi .value { font-size: 1.15rem; }
+  .chart { min-width: 600px; }
+  .chart.hbars { min-width: 480px; }
+  .opt { display: none; }
+  .card { padding: .75rem; }
 }
 
 /* arquivo do /painel arquivo: todas as abas na página, uma visível por vez */
@@ -128,3 +132,51 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem 2rem; }
 @media (forced-colors: active) {
   .tabs a[aria-current="page"] { border: 2px solid CanvasText; }
 }
+
+/* gráficos (internal/dashboard/chart): cores por classe, nada inline */
+.chart { display: block; width: 100%; height: auto; font-size: 12px; overflow: visible; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { stroke: var(--axis); stroke-width: 1; }
+.chart .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .label { fill: var(--ink); font-size: 12px; }
+.chart .value { fill: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart .hit { fill: transparent; }
+.chart .mark:hover .hit { fill: var(--grid); fill-opacity: .45; }
+.chart .ref { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart a { cursor: pointer; }
+.chart a:focus-visible .hit { fill: var(--grid); stroke: var(--accent); stroke-width: 2; }
+.chart .dot { stroke: var(--surface); stroke-width: 2; }
+.chart .mark:hover .dot { r: 4px; }
+.f1 { fill: var(--s1); } .f2 { fill: var(--s2); } .f3 { fill: var(--s3); } .f4 { fill: var(--s4); }
+.f5 { fill: var(--s5); } .f6 { fill: var(--s6); } .f7 { fill: var(--s7); } .f8 { fill: var(--s8); }
+.fmuted { fill: var(--muted-fill); }
+.l1, .l2, .l3, .lmuted { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.l1 { stroke: var(--s1); } .l2 { stroke: var(--s2); } .l3 { stroke: var(--s3); } .lmuted { stroke: var(--muted-fill); }
+.a1 { fill: var(--s1); fill-opacity: .10; } .a2 { fill: var(--s2); fill-opacity: .10; } .a3 { fill: var(--s3); fill-opacity: .10; }
+.spark { display: block; }
+.chart.hbars { max-width: 720px; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0 0 .5rem; padding: 0; list-style: none; font-size: .85rem; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: .4rem; }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.key.f1 { background: var(--s1); } .key.f2 { background: var(--s2); } .key.f3 { background: var(--s3); } .key.fmuted { background: var(--muted-fill); }
+.key.ref { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed var(--ink-2); }
+details.data { margin-top: .5rem; font-size: .88rem; }
+details.data summary { cursor: pointer; color: var(--ink-2); }
+details.data .table { margin-top: .5rem; }
+
+/* mapa de calor do mês: um degrau da rampa azul por faixa de gasto */
+.cal { border-collapse: separate; border-spacing: 3px; width: 100%; max-width: 460px; table-layout: fixed; }
+.cal th { font-size: .72rem; color: var(--ink-2); font-weight: 600; padding-bottom: .2rem; }
+.cal td { height: 40px; border-radius: 6px; text-align: center; font-size: .72rem; vertical-align: middle; color: var(--ink); }
+.cal td.out { background: transparent; color: transparent; }
+.cal td.future { background: transparent; color: var(--ink-2); outline: 1px dashed var(--grid); }
+.cal td a { display: block; color: inherit; text-decoration: none; line-height: 40px; }
+.cal .q0 { background: var(--seq-0); }
+.cal .q1 { background: var(--seq-1); } .cal .q2 { background: var(--seq-2); } .cal .q3 { background: var(--seq-3); }
+.cal .q4 { background: var(--seq-4); color: #fff; } .cal .q5 { background: var(--seq-6); color: #fff; }
+.scale { display: flex; align-items: center; gap: 3px; font-size: .75rem; color: var(--ink-2); margin-top: .4rem; }
+.scale span.sw { width: 18px; height: 12px; border-radius: 3px; }
+.scale .q0 { background: var(--seq-0); } .scale .q1 { background: var(--seq-1); } .scale .q2 { background: var(--seq-2); }
+.scale .q3 { background: var(--seq-3); } .scale .q4 { background: var(--seq-4); } .scale .q5 { background: var(--seq-6); }
+.bar-cell { width: 40%; }
+@media (prefers-color-scheme: dark) { .cal .q5 { color: #0b0b0b; } }
