@@ -213,6 +213,12 @@ Ferramentas: `sqlc` v1.31+ (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   telefone, chave Pix, `[você]`, `[pessoa]` depois de Pix/TED, dígitos longos; nunca a parte inteira de
   um valor). `Prompt()` é o texto exato que vai para a IA ("L<n>: …"). Não acessa banco nem IA; nunca
   logue `Line.Text`. Testes com extratos falsos gerados pelo `fpdf`
+- `internal/app/imports.go` (ADR 0017) — `Importer`: `Read` (rascunho só em memória, 1h; PDF não é
+  guardado) → `Categorize` (blocos de 100 linhas, finalidade `import`, `ai.Request.Timeout`; o valor
+  da IA tem que estar escrito na linha; descrição = linha original sem data/valor; categoria legenda →
+  regra → IA → Outros; repetidos por `import_line_hash` ou lançamento parecido) → importação pendente
+  (`source='import'`, `import_id`) → `Confirm`/`Cancel`/`Undo` no lote. Sem alerta de orçamento. No
+  bot, `telegram/imports.go` (`HandleMedia(MediaFile)`, botões `imp:`, `/importacoes`)
 - `migrations/` — SQL do goose, embutido no binário. **Nunca edite uma migration já em `main`.**
 
 ## Convenções de banco

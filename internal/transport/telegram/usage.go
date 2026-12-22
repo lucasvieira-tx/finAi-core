@@ -58,6 +58,7 @@ var purposeLabels = map[string]string{
 	ai.PurposeTranscribe:  "áudio",
 	ai.PurposeReadReceipt: "comprovantes",
 	ai.PurposeInsights:    "relatórios",
+	ai.PurposeImport:      "importação de extratos",
 }
 
 func purposeLabel(p string) string {

@@ -13,6 +13,11 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   os dados pessoais antes da IA (CPF, CNPJ, cartão, agência/conta, e-mail, telefone, chave Pix, seu
   nome, nomes em Pix/TED). Ainda sem bot e sem IA; biblioteca nova `ledongthuc/pdf`
   ([0040](docs/changes/0040-fase-9-leitura.md))
+- Importação de extratos em PDF no bot: prévia sem enviar nada, 👁️ com o texto exato que vai para
+  a IA, 🤖 Categorizar (valor conferido na linha original, repetidos de fora), resumo pendente,
+  ✅ Importar tudo, ⚠️ linhas que não entendi e `/importacoes` com ↩️ Desfazer. Migration 00010
+  (`imports`), variáveis `IMPORT_ENABLED`, `IMPORT_OWNER_NAMES`, `IMPORT_MAX_LINES`
+  ([0041](docs/changes/0041-fase-9-importacao.md))
 
 ## [1.0.0] - 2026-12-21 — Fase 8: robustez
 Sem migration. Serviço novo `backup` (imagem `finai-backup`, mesma tag do app) e variáveis novas,

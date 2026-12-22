@@ -82,6 +82,7 @@ type ledgerBot struct {
 	ai     *fakeAI
 	tr     *fakeTranscriber
 	l      *app.Ledger
+	store  *postgres.Store
 	loc    *time.Location
 	now    func() time.Time // nil = relógio real
 	nextID int64
@@ -136,7 +137,7 @@ func newLedgerBotAt(t *testing.T, clock func() time.Time) *ledgerBot {
 	RegisterReports(d, l, f)
 	RegisterExport(d, l)
 	RegisterBasic(d, "test")
-	return &ledgerBot{d: d, client: c, ai: f, tr: tr, l: l, loc: loc, now: appNow}
+	return &ledgerBot{d: d, client: c, ai: f, tr: tr, l: l, store: s, loc: loc, now: appNow}
 }
 
 // send manda uma mensagem e devolve o que o bot respondeu.

@@ -140,6 +140,14 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, alerter *lo
 	telegram.RegisterReports(dispatcher, ledger, aiClient)
 	telegram.RegisterExport(dispatcher, ledger)
 	telegram.RegisterUsage(dispatcher, aiClient)
+	if cfg.ImportEnabled {
+		importer := app.NewImporter(ledger, store, aiClient, cfg.Location, app.ImporterOptions{
+			OwnerNames: cfg.ImportOwnerNames, MaxLines: cfg.ImportMaxLines,
+		})
+		telegram.RegisterImports(dispatcher, importer, ledger, cfg.Location, telegram.ImportOptions{
+			OwnerNamesSet: len(cfg.ImportOwnerNames) > 0, MaxLines: cfg.ImportMaxLines,
+		})
+	}
 
 	// Agendador (ADR 0015): sem jobs, com SCHEDULER_ENABLED=false.
 	sched := scheduler.New(store.Queries, log, nil)

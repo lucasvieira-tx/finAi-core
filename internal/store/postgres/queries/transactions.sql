@@ -140,6 +140,7 @@ ORDER BY t.id DESC
 LIMIT 10;
 
 -- name: CountPending :one
--- Lançamentos esperando confirmação (um parcelamento conta uma vez).
+-- Lançamentos esperando confirmação (um parcelamento conta uma vez). Uma importação pendente
+-- tem o próprio resumo e fica de fora.
 SELECT COUNT(DISTINCT COALESCE(installment_group_id::TEXT, id::TEXT))::BIGINT
-FROM transactions WHERE status = 'pending' AND deleted_at IS NULL;
+FROM transactions WHERE status = 'pending' AND deleted_at IS NULL AND import_id IS NULL;

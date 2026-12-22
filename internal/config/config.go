@@ -60,6 +60,10 @@ type Config struct {
 	OpenAIVisionModel       string `env:"OPENAI_VISION_MODEL"`
 	OpenAIVisionPriceInput  string `env:"OPENAI_VISION_PRICE_INPUT_PER_1M"`
 	OpenAIVisionPriceOutput string `env:"OPENAI_VISION_PRICE_OUTPUT_PER_1M"`
+	// Importação de extratos em PDF (ADR 0017). Os nomes viram "[você]" antes da IA.
+	ImportEnabled    bool     `env:"IMPORT_ENABLED" envDefault:"true"`
+	ImportOwnerNames []string `env:"IMPORT_OWNER_NAMES"`
+	ImportMaxLines   int      `env:"IMPORT_MAX_LINES" envDefault:"1000"`
 
 	// Valores derivados em Load (micro-dólares).
 	AIPriceInputMicro   int64 `env:"-"`
@@ -158,6 +162,9 @@ func (c *Config) validate() error {
 
 	if c.BackupMaxAge < time.Hour {
 		errs = append(errs, errors.New("BACKUP_MAX_AGE deve ser de pelo menos 1h (ex.: 26h)"))
+	}
+	if c.ImportMaxLines < 1 || c.ImportMaxLines > 5000 {
+		errs = append(errs, errors.New("IMPORT_MAX_LINES deve ficar entre 1 e 5000"))
 	}
 	if c.RateLimitMessages < 0 || c.RateLimitAI < 0 {
 		errs = append(errs, errors.New("RATE_LIMIT_MESSAGES e RATE_LIMIT_AI não podem ser negativos (0 = sem limite)"))

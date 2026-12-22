@@ -140,6 +140,9 @@ L8: 30/11 SALDO FINAL 6.184,85
 	if got, want := st.Masked.Describe(), "seu nome (1×), CNPJ (1×), nomes em Pix/TED (1×), cartão (1×)"; got != want {
 		t.Errorf("Describe = %q, want %q", got, want)
 	}
+	if st.Dropped != 8 {
+		t.Errorf("Dropped = %d, want 8 (cabeçalho e rodapé)", st.Dropped)
+	}
 	if l, ok := st.Line(3); !ok || l.Text != "03/11 PIX ENVIADO MARIA DA SILVA -45,90" || l.Page != 1 {
 		t.Errorf("Line(3) = %+v, %v", l, ok)
 	}

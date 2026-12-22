@@ -47,9 +47,10 @@ type Line struct {
 
 // Statement é o extrato lido.
 type Statement struct {
-	Pages  int
-	Lines  []Line
-	Masked Counts
+	Pages   int
+	Lines   []Line
+	Dropped int // linhas sem data nem valor (cabeçalho, rodapé): não saem do bot
+	Masked  Counts
 }
 
 // Read lê o PDF, monta as linhas pela posição do texto na página, guarda só as de movimento
@@ -98,6 +99,7 @@ func Read(data []byte, opt Options) (st Statement, err error) {
 		for _, row := range rows(glyphs) {
 			textRunes += len([]rune(row))
 			if !IsMovement(row) {
+				st.Dropped++
 				continue
 			}
 			if len(st.Lines) == opt.MaxLines {
