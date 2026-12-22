@@ -83,7 +83,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 1.25rem 2rem; }
 .context { color: var(--ink-2); margin: 1rem 0; }
 .context strong { color: var(--ink); }
 
-.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .kpi, .card { background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 1rem; }
 .kpi .value { font-size: 1.45rem; font-weight: 650; margin: .35rem 0 .15rem; white-space: nowrap; }
 .kpi .unit { font-size: .9rem; font-weight: 500; color: var(--ink-2); }
@@ -184,3 +184,22 @@ details.data .table { margin-top: .5rem; }
 .scale .q3 { background: var(--seq-3); } .scale .q4 { background: var(--seq-4); } .scale .q5 { background: var(--seq-6); }
 .bar-cell { width: 40%; }
 @media (prefers-color-scheme: dark) { .cal .q5 { color: #0b0b0b; } }
+
+/* pontos de atenção: ícone + rótulo + cor de estado (nunca só a cor) */
+.attn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+section > .attn .attn-item { background: var(--surface); border: 1px solid var(--ring); border-left-width: 4px; border-radius: var(--radius); }
+.attn-item { display: flex; gap: .75rem; align-items: flex-start; padding: .75rem; border-left: 4px solid var(--grid); }
+.card .attn-item { padding: .5rem 0 .5rem .75rem; }
+.attn .attn-item.critical { border-left-color: var(--critical); }
+.attn .attn-item.serious { border-left-color: var(--serious); }
+.attn .attn-item.warning { border-left-color: var(--warning); }
+.attn .attn-item.info { border-left-color: var(--s1); }
+.badge { flex: none; font-size: .72rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; white-space: nowrap; min-width: 6.2rem; text-align: center; }
+.badge.critical { background: var(--critical); color: #fff; }
+.badge.serious { background: var(--serious); color: #fff; }
+.badge.warning { background: var(--warning); color: #0b0b0b; }
+.badge.info { background: var(--s1); color: #fff; }
+.attn-title { margin: 0; font-weight: 600; }
+.attn-title a { color: inherit; }
+.attn-detail { margin: .15rem 0 0; color: var(--ink-2); font-size: .88rem; }
+@media (max-width: 640px) { .attn-item { flex-direction: column; gap: .35rem; } .badge { min-width: 0; } }

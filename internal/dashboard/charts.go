@@ -145,3 +145,36 @@ func (p page) ParcelTotal() app.MonthParcels {
 	}
 	return t
 }
+
+// sevInfo é como cada gravidade aparece: ícone + rótulo (a cor nunca vai sozinha).
+type sevInfo struct{ Class, Icon, Label string }
+
+func severity(s app.Severity) sevInfo {
+	switch s {
+	case app.SevCritical:
+		return sevInfo{"critical", "‼", "Crítico"}
+	case app.SevSerious:
+		return sevInfo{"serious", "▲", "Importante"}
+	case app.SevWarning:
+		return sevInfo{"warning", "!", "Atenção"}
+	default:
+		return sevInfo{"info", "i", "Dica"}
+	}
+}
+
+// AttnLink é para onde um ponto de atenção leva ("" = nenhum; no arquivo, nenhum).
+func (p page) AttnLink(a app.Attention) string {
+	if p.File {
+		return ""
+	}
+	switch {
+	case a.Tab == "compromissos":
+		return p.Link("/compromissos")
+	case a.CategoryID != 0:
+		return p.With("/gastos", "cat", a.CategoryID)
+	}
+	return ""
+}
+
+// TopAttention são os 3 primeiros pontos (para a Visão geral).
+func (p page) TopAttention() []app.Attention { return p.D.Attention[:min(3, len(p.D.Attention))] }

@@ -165,6 +165,7 @@ type Dashboard struct {
 	Calendar   [][7]HeatDay // semanas, segunda a domingo
 
 	Commitments Commitments
+	Attention   []Attention // do mais ao menos importante
 
 	rows []DashboardTx // 12 meses, já filtrados
 }
@@ -263,6 +264,9 @@ func (l *Ledger) Dashboard(ctx context.Context, q DashboardQuery) (Dashboard, er
 	d.largestAndPlaces(p)
 	d.Calendar = calendar(d.rows, p, now, l.loc)
 	if d.Commitments, err = l.commitments(ctx, accs, now); err != nil {
+		return Dashboard{}, err
+	}
+	if d.Attention, err = l.Attention(ctx, d); err != nil {
 		return Dashboard{}, err
 	}
 	return d, nil

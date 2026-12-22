@@ -1,0 +1,31 @@
+{{define "attention"}}{{template "top" .}}
+<section aria-labelledby="attn-h">
+<h2 id="attn-h" class="sr">Pontos de atenção</h2>
+{{if .D.Attention}}
+<p class="context-note note">Regras fixas no código, sem IA: cada ponto mostra o número que o explica.</p>
+{{template "attnList" (attnArgs . .D.Attention)}}
+{{else}}<div class="card"><p class="empty">✓ Nada fora do normal em {{.MonthLabel}}.</p></div>{{end}}
+</section>
+{{template "bottom" .}}{{end}}
+
+{{define "attnList"}}{{$p := .Page}}
+<ul class="attn">
+{{range .Items}}{{$s := severity .Severity}}{{$href := $p.AttnLink .}}
+<li class="attn-item {{$s.Class}}">
+  <span class="badge {{$s.Class}}"><span aria-hidden="true">{{$s.Icon}}</span> {{$s.Label}}</span>
+  <div class="attn-body">
+    <p class="attn-title">{{if $href}}<a href="{{$href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</p>
+    <p class="attn-detail">{{.Detail}}</p>
+  </div>
+</li>
+{{end}}
+</ul>
+{{end}}
+
+{{define "topAttention"}}{{if .D.Attention}}
+<section class="card" aria-labelledby="top-attn-h">
+  <h2 id="top-attn-h">Pontos de atenção</h2>
+  {{template "attnList" (attnArgs . .TopAttention)}}
+  {{if gt (len .D.Attention) 3}}<p class="note after"><a href="{{.Link "/atencao"}}">Ver todos os {{len .D.Attention}}</a></p>{{end}}
+</section>
+{{end}}{{end}}

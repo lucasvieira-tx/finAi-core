@@ -18,6 +18,9 @@ Explicações detalhadas de cada mudança: `docs/changes/`.
   maiores gastos e onde você mais gasta ([0047](docs/changes/0047-fase-10-graficos.md))
 - Painel: aba Compromissos com faturas, parcelas futuras, contas dos próximos 30 dias e o saldo
   previsto ([0048](docs/changes/0048-fase-10-compromissos.md))
+- Painel: aba Atenção (e os 3 principais na Visão geral) com regras fixas: categoria acima da
+  média, orçamentos, sobra negativa, reserva, comprometido, recorrência mais cara, gasto fora do
+  padrão e possível assinatura não cadastrada ([0049](docs/changes/0049-fase-10-atencao.md))
 
 ## [1.1.0] - 2026-12-22 — Fase 9: importação de extratos em PDF
 **Migration 00010** (tabela `imports`; `transactions.import_id`, `import_line_hash`,

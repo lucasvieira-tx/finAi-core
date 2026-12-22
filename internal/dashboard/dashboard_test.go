@@ -258,3 +258,33 @@ func TestCommitments(t *testing.T) {
 		}
 	}
 }
+
+func TestAttentionTab(t *testing.T) {
+	h, src := newHandler(t)
+	d := sample()
+	d.Attention = []app.Attention{
+		{Rule: "reserva", Severity: app.SevCritical, Title: "Reserva de 0,4 mês", Detail: "O saldo <b>"},
+		{Rule: "categoria", Severity: app.SevWarning, Title: "Alimentação 38% acima da média", Detail: "x", CategoryID: 7},
+		{Rule: "comprometido", Severity: app.SevSerious, Title: "40% da renda", Detail: "y", Tab: "compromissos"},
+		{Rule: "assinatura", Severity: app.SevInfo, Title: "Netflix parece uma conta fixa", Detail: "z"},
+	}
+	src.d = d
+	body := get(h, "GET", "/painel/atencao?mes=2026-11", "127.0.0.1:8080", token).Body.String()
+	for _, want := range []string{
+		`class="badge critical"`, "Crítico", "O saldo &lt;b&gt;", `href="/painel/gastos?cat=7&amp;mes=2026-11">Alimentação 38%`,
+		`href="/painel/compromissos?mes=2026-11">40% da renda`, "Dica",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("falta %q", want)
+		}
+	}
+	body = get(h, "GET", "/painel?mes=2026-11", "127.0.0.1:8080", token).Body.String()
+	if !strings.Contains(body, "Pontos de atenção") || !strings.Contains(body, "Ver todos os 4") || strings.Contains(body, "Netflix") {
+		t.Error("visão geral: os 3 primeiros e o link")
+	}
+	src.d = sample()
+	body = get(h, "GET", "/painel/atencao?mes=2026-11", "127.0.0.1:8080", token).Body.String()
+	if !strings.Contains(body, "Nada fora do normal") {
+		t.Error("sem pontos")
+	}
+}

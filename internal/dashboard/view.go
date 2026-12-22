@@ -31,6 +31,7 @@ var tabs = []tab{
 	{Path: "", Name: "Visão geral", Short: "Geral", tmpl: "overview"},
 	{Path: "/gastos", Name: "Para onde vai", Short: "Gastos", tmpl: "spending"},
 	{Path: "/compromissos", Name: "Compromissos", Short: "Futuro", tmpl: "commitments"},
+	{Path: "/atencao", Name: "Atenção", Short: "Atenção", tmpl: "attention"},
 }
 
 // Query são os filtros da URL (?mes=2026-11&conta=3&cat=7).
@@ -165,6 +166,11 @@ func changeOf(cur, ref int64, upGood bool, label string) change {
 	return c
 }
 
+type attnArgs struct {
+	Page  page
+	Items []app.Attention
+}
+
 // deltas são as duas comparações de um KPI.
 type deltas struct{ Prev, Avg change }
 
@@ -213,6 +219,8 @@ var funcs = template.FuncMap{
 	"committed":   func(d app.Dashboard) int64 { v, _ := d.CommittedPct(); return v },
 	"accountType": accountType,
 	"heat":        heatClass,
+	"severity":    severity,
+	"attnArgs":    func(p page, items []app.Attention) attnArgs { return attnArgs{Page: p, Items: items} },
 	"sub":         func(a, b int64) int64 { return a - b },
 	"weekday":     func(i int) string { return [...]string{"seg", "ter", "qua", "qui", "sex", "sáb", "dom"}[i] },
 	"pctOf":       pctOf,
