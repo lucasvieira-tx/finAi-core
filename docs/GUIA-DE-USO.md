@@ -1,6 +1,6 @@
 # Guia de uso do finAi
 
-Tudo o que dá para fazer no bot, com exemplos. Vale para a versão 1.0.0 (veja `VERSION`).
+Tudo o que dá para fazer no bot, com exemplos. Vale para a versão 1.1.0 (veja `VERSION`).
 
 > O bot só responde ao dono (`TELEGRAM_ALLOWED_USER_ID`) e só no chat privado. Em grupos ou para
 > outras pessoas ele fica calado.
@@ -17,9 +17,10 @@ Tudo o que dá para fazer no bot, com exemplos. Vale para a versão 1.0.0 (veja 
 8. [Orçamentos](#8-orçamentos)
 9. [Recorrências](#9-recorrências)
 10. [Relatórios e exportação](#10-relatórios-e-exportação)
-11. [Mensagens automáticas](#11-mensagens-automáticas)
-12. [Uso da IA e saúde do bot](#12-uso-da-ia-e-saúde-do-bot)
-13. [Referência rápida](#13-referência-rápida)
+11. [Importar extratos em PDF](#11-importar-extratos-em-pdf)
+12. [Mensagens automáticas](#12-mensagens-automáticas)
+13. [Uso da IA e saúde do bot](#13-uso-da-ia-e-saúde-do-bot)
+14. [Referência rápida](#14-referência-rápida)
 
 ---
 
@@ -407,7 +408,102 @@ Manda o arquivo no chat. O CSV abre direto no Excel em português; o PDF tem um 
 
 ---
 
-## 11. Mensagens automáticas
+## 11. Importar extratos em PDF
+
+Para montar o histórico dos últimos meses, ou de outra conta, mande o **PDF do extrato** (ou da
+fatura do cartão) como arquivo, com a conta na legenda:
+
+```
+📄 extrato-inter-set-nov.pdf      legenda: @inter
+📄 fatura-nubank-novembro.pdf     legenda: @nubank #mercado     (#tag vale para tudo)
+```
+
+Sem legenda, o bot pergunta de qual conta é. Até 10 MB, 50 páginas e 1.000 linhas de movimento
+(`IMPORT_MAX_LINES`). O PDF não é guardado.
+
+**1. Prévia, antes de qualquer envio para a IA.** O bot mostra quantas linhas leu, quantas
+ficaram de fora (cabeçalho com nome, CPF e conta; rodapé) e o que mascarou:
+
+```
+📄 Extrato · Inter
+Li 132 linhas de movimento em 3 páginas.
+🚫 18 linhas sem data nem valor (cabeçalho com nome, CPF e conta; rodapé) ficaram de fora.
+🔒 Mascarei: seu nome (3×), CPF (1×), nomes em Pix/TED (12×), números longos (4×).
+Nada foi enviado para a IA ainda.
+[👁️ Ver o que vai para a IA] [🤖 Categorizar] [❌ Cancelar]
+```
+
+- **👁️** manda um `.txt` com **exatamente** o texto que vai para a IA. Confira: se algo pessoal
+  escapou, toque em ❌.
+- O que é mascarado: CPF, CNPJ, números de cartão, agência e conta, e-mail, telefone, chave Pix,
+  nomes depois de Pix/TED (`[pessoa]`), seu nome (`[você]`, se `IMPORT_OWNER_NAMES` estiver no
+  `.env`) e números longos. Os valores e as datas ficam.
+- PDF com senha: salve uma cópia sem senha (no app do banco, ou "imprimir → salvar como PDF").
+  PDF escaneado (sem texto) ainda não é lido.
+
+**2. 🤖 Categorizar.** A IA lê as linhas mascaradas e o bot confere cada uma: o valor tem que
+estar escrito na linha, e a data não pode ser futura. A categoria vem da `#tag` da legenda; senão,
+de uma regra que o bot já aprendeu; senão, da sugestão da IA; senão, Outros. Pode levar alguns
+minutos num extrato grande.
+
+**3. Resumo (pendente).** Nada entra no saldo até o ✅:
+
+```
+📥 Importação · Inter · 01/09 a 30/11/2026 (pendente)
+127 lançamentos · saídas R$ 9.842,10 · entradas R$ 10.500,00
+💸 Alimentação · 38 · R$ 2.310,45
+💸 Transporte · 21 · R$ 640,90
+💰 Salário · 3 · R$ 10.500,00
+🔄 5 linhas parecem transferências entre suas contas
+💰 Saldo final do extrato: R$ 1.234,56 em 30/11
+🔁 14 lançamentos já estavam no bot (ficaram de fora)
+⚠️ 2 linhas não entendi: lance à mão
+[✅ Importar tudo] [🏷️ Revisar por categoria]
+[🔄 Transferências (5)]
+[🔁 Repetidos (14)] [⚠️ Não entendi (2)]
+[❌ Cancelar]
+```
+
+| Botão | O que faz |
+|---|---|
+| **🏷️ Revisar por categoria** | Lista as categorias. Numa categoria, as linhas em páginas de 8: **✏️ n** troca a categoria de uma, **🏷️ Mover todas** leva a categoria inteira para outra. Cada troca ensina a regra para as próximas importações |
+| **🔄 Transferências** | Linhas que parecem dinheiro entre as suas contas: o mesmo valor em outra conta até 2 dias antes ou depois, seu nome na descrição, "mesma titularidade" ou pagamento de fatura. **🔄 n** aceita (ou pergunta a conta), **↩️ n** desfaz. Se o outro lado já estava no bot (lançado à mão ou de outro extrato), ele é reaproveitado, não duplicado |
+| **🔁 Repetidos** | O que ficou de fora por já estar no bot. **➕ n** inclui de volta (ex.: duas compras iguais no mesmo dia) |
+| **⚠️ Não entendi** | As linhas que o bot não conseguiu conferir, com o texto original, para lançar com `/gasto` ou `/receita` |
+| **✅ Importar tudo** | Grava tudo de uma vez. Não dispara alerta de orçamento (são meses passados) |
+| **❌ Cancelar** | Descarta. O mesmo arquivo pode ser mandado de novo |
+
+**4. Saldo.** Se o extrato tem o saldo final, o ✅ compara com o saldo do bot no mesmo dia:
+
+```
+✅ 127 lançamentos importados em Inter (01/09 a 30/11/2026).
+💰 O saldo final do extrato em 30/11/2026 é R$ 1.234,56; no bot, R$ 980,00.
+Ajustar o saldo inicial de Inter faz os dois baterem (de R$ 0,00 para R$ 254,56).
+[💰 Ajustar o saldo inicial] [Agora não]
+```
+
+**Fatura do cartão:** compras são despesas e estornos são receitas no cartão. "Pagamento
+recebido" é pulado: ele é a transferência da conta corrente (importe o extrato da conta, ou use
+`/pagar`). Numa parcela ("3/10"), a data vai para o começo da fatura. As parcelas futuras não
+são criadas: elas vêm na próxima fatura.
+
+**Repetidos entre extratos:** mandar o mesmo arquivo de novo é recusado. Dois extratos que se
+sobrepõem (outubro a dezembro, depois novembro a janeiro) não duplicam as linhas em comum.
+
+### /importacoes
+
+```
+/importacoes
+```
+
+Lista as importações. Numa pendente, **📋 Ver** abre o resumo. Numa confirmada,
+**↩️ Desfazer** exclui o lote inteiro, inclusive o que você editou depois; os lançamentos que as
+transferências dela reaproveitaram voltam. Um ajuste do saldo inicial não volta (mude em
+`/contas`).
+
+---
+
+## 12. Mensagens automáticas
 
 | Quando | O quê |
 |---|---|
@@ -422,7 +518,7 @@ Os resumos podem ser desligados no `.env` (veja `.env.example`).
 
 ---
 
-## 12. Uso da IA e saúde do bot
+## 13. Uso da IA e saúde do bot
 
 ### /uso
 
@@ -431,8 +527,8 @@ Os resumos podem ser desligados no `.env` (veja `.env.example`).
 ```
 
 Consumo da IA no mês: chamadas, custo em US$, teto mensal e quanto foi por finalidade (texto,
-voz, comprovante, perguntas, insights). Ao atingir o teto, a IA para até o mês seguinte; os
-comandos continuam funcionando.
+voz, comprovante, perguntas, insights, importação de extratos). Ao atingir o teto, a IA para até
+o mês seguinte; os comandos continuam funcionando.
 
 ### /status
 
@@ -458,7 +554,7 @@ use os comandos.
 
 ---
 
-## 13. Referência rápida
+## 14. Referência rápida
 
 | Comando | Para quê | Exemplo |
 |---|---|---|
@@ -478,6 +574,8 @@ use os comandos.
 | `/transferir` | Transferir entre contas | `/transferir 500 inter nubank` |
 | `/fatura` | Faturas do cartão | `/fatura nubank` |
 | `/pagar` | Pagar fatura | `/pagar nubank 500 @inter` |
+| *PDF* | Importar extrato ou fatura | 📄 + legenda `@inter` |
+| `/importacoes` | Ver e desfazer importações | `/importacoes` |
 | `/orcamento` | Definir orçamento | `/orcamento #alimentacao 1500` |
 | `/orcamentos` | Ver orçamentos | `/orcamentos` |
 | `/recorrente` | Criar recorrência | `/recorrente 1500 aluguel todo dia 5` |

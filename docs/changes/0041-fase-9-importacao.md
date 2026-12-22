@@ -1,7 +1,7 @@
 # 0041 — Fase 9: importação de extratos no bot
 
 - **Fase:** 9
-- **Versão:** 1.1.0 (não lançada)
+- **Versão:** 1.1.0
 - **Branch:** `claude/gallant-fermi-a6b7dt` (escopo de `feat/f9-importacao`)
 - **Data:** 2026-12-22
 - **ADRs relacionadas:** 0017 §1, §3c, §4, §5, §6, §9 e §10

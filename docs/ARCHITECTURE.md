@@ -1,6 +1,6 @@
 # Arquitetura
 
-> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21; atualizada na 1.0.0).
+> **Status:** Aceita (ADRs 0002–0005 aprovadas em 2026-12-21; atualizada na 1.1.0).
 
 ## Visão geral
 
@@ -63,6 +63,19 @@ fakes.
 4. Texto livre cria a transação com `status=pending` e envia o cartão com botões
 5. Callback `✅` → `status=confirmed` → alertas de orçamento (80/100%)
 6. Callback `🏷️` → seletor (raiz → subcategoria) → atualiza e grava `category_rules`
+
+## Fluxo da importação de um extrato (ADR 0017)
+
+1. PDF no chat → `telegram/imports.go` baixa (até 10 MB) → `app.Importer.Read`: arquivo já
+   importado? `@conta`/`#tag` da legenda → `statement.Read` (texto por posição, só linhas com data
+   ou valor, cada uma mascarada). O rascunho fica só na memória; o PDF é descartado
+2. Prévia com o que foi mascarado; 👁️ manda o `Prompt()` exato. Nada foi para a IA
+3. 🤖 → `Categorize`: blocos de 100 linhas para a IA (finalidade `import`); o código confere cada
+   movimento contra a linha original, escolhe a categoria (legenda → regra → IA → Outros), tira os
+   repetidos e grava uma importação pendente numa transação só
+4. Resumo → revisão por categoria, transferências entre contas (`import_merge_id`), repetidos →
+   ✅ `Confirm` (o lado reaproveitado sai) → comparação com o saldo final do extrato
+5. `/importacoes` → ↩️ `Undo` exclui o lote e devolve o que foi reaproveitado
 
 ## Operação
 

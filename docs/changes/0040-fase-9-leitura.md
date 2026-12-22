@@ -1,7 +1,7 @@
 # 0040 — Fase 9: leitura do PDF e máscaras
 
 - **Fase:** 9
-- **Versão:** 1.1.0 (não lançada)
+- **Versão:** 1.1.0
 - **Branch:** `claude/gallant-fermi-a6b7dt` (escopo de `feat/f9-leitura`)
 - **Data:** 2026-12-22
 - **ADRs relacionadas:** 0017 §2 e §3

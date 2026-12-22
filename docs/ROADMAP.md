@@ -14,7 +14,7 @@ depois que você aprova o plano dela. Legenda: ⬜ não iniciada · 🟨 em anda
 | 6 — Consultas e relatórios | ✅ (imagem publicada; uso real na VPS com o dono) | v0.7.0 |
 | 7 — Orçamentos e recorrências | ✅ (imagem publicada; uso real na VPS com o dono) | v0.8.0 |
 | 8 — Robustez → v1.0.0 | 🟨 (código pronto; PRs, tag e uso real com o dono) | v1.0.0 |
-| 9 — Importação de extratos em PDF | 🟨 | v1.1.0 |
+| 9 — Importação de extratos em PDF | 🟨 (código pronto; PR, tag e uso real com o dono) | v1.1.0 |
 
 ---
 
@@ -363,6 +363,7 @@ tudo numa importação pendente que você revisa e confirma de uma vez. Decisõe
 - ✅ `feat/f9-importacao` ([0041](changes/0041-fase-9-importacao.md))
 - ✅ `feat/f9-revisao` ([0042](changes/0042-fase-9-revisao.md))
 - ✅ `feat/f9-contas` ([0043](changes/0043-fase-9-contas.md))
+- ✅ `docs/f9-guia` ([0044](changes/0044-fase-9-guia.md)) — falta: merge do PR, tag `v1.1.0` e o primeiro extrato real
 
 | Branch | Entrega |
 |---|---|

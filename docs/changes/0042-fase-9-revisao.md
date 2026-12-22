@@ -1,7 +1,7 @@
 # 0042 — Fase 9: revisar a importação por categoria
 
 - **Fase:** 9
-- **Versão:** 1.1.0 (não lançada)
+- **Versão:** 1.1.0
 - **Branch:** `claude/gallant-fermi-a6b7dt` (escopo de `feat/f9-revisao`)
 - **Data:** 2026-12-22
 - **ADRs relacionadas:** 0017 §5 e §6

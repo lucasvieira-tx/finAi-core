@@ -30,6 +30,9 @@ Não há dashboard web. Roda em Docker numa VPS.
   `deploy/backup/`); `/status`, aviso de erro no Telegram, batimento externo; limites por minuto
   de mensagens e IA; compose endurecido, `govulncheck`, Dependabot, `docs/SECURITY.md`; guia de
   operação `docs/OPERATIONS.md`.
+- Fase 9 (v1.1.0): importação de extratos e faturas em PDF (ADR 0017): leitura e máscaras locais
+  (`internal/statement`), prévia 👁️, IA conferida linha a linha, importação pendente com revisão
+  por categoria, repetidos, transferências entre contas, ajuste do saldo, `/importacoes`.
 
 ## Onde está cada coisa
 
